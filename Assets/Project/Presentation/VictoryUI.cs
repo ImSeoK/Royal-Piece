@@ -61,7 +61,10 @@ namespace Chess.Presentation
         /// <param name="missionBonus">미션 보너스 (150 or 0)</param>
         /// <param name="rankPointDelta">랭크 포인트 변화 (+15 / -8 / 0)</param>
         /// <param name="isRanked">랭크 모드 여부</param>
-        public void Show(int winnerID, int baseGold, int missionBonus, int rankPointDelta, bool isRanked, int localPlayerID = 0, bool canRematch = true)
+        /// <param name="ownedGoldAfter">표시할 보유 골드 (보상 반영 예상값). -1이면 현재 보유량</param>
+        /// <param name="rankPointsAfter">표시할 랭크 점수 (결과 반영 예상값). -1이면 현재 점수</param>
+        public void Show(int winnerID, int baseGold, int missionBonus, int rankPointDelta, bool isRanked, int localPlayerID = 0, bool canRematch = true,
+                         int ownedGoldAfter = -1, int rankPointsAfter = -1)
         {
             if (victoryPanel != null) victoryPanel.SetActive(true);
             if (bgPanel      != null) bgPanel.SetActive(true);
@@ -107,14 +110,15 @@ namespace Chess.Presentation
 
             if (ownedGoldText != null)
             {
-                int owned = PlayerInventory.Instance != null ? PlayerInventory.Instance.currency : 0;
+                int owned = ownedGoldAfter >= 0 ? ownedGoldAfter
+                          : PlayerInventory.Instance != null ? PlayerInventory.Instance.currency : 0;
                 ownedGoldText.text = owned.ToString("N0");
             }
 
             // 랭크 포인트
             if (rankResultText != null)
             {
-                int totalPts = Chess.Core.RankSystem.GetPoints();
+                int totalPts = rankPointsAfter >= 0 ? rankPointsAfter : Chess.Core.RankSystem.GetPoints();
                 if (isRanked)
                 {
                     string sign = rankPointDelta >= 0 ? $"+{rankPointDelta}" : $"{rankPointDelta}";

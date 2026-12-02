@@ -95,8 +95,9 @@ namespace Chess.Presentation
                 else
                     Chess.Core.FirebaseManager.Instance.OnLoginSuccess += OnFirebaseLogin;
 
-                // Firestore 데이터 로드 완료 시 랭크 + UI 갱신
-                Chess.Core.FirebaseManager.Instance.SubscribeDataReady(OnFirestoreDataReady);
+                // 서버 데이터가 바뀔 때마다 랭크·재화·데일리 UI 갱신 (실시간)
+                Chess.Core.FirebaseManager.Instance.SubscribeDataChanged(OnFirestoreDataReady);
+                DailySystem.Instance?.RecheckMail();
             }
 
             if (deckBuilderButton != null)
@@ -309,19 +310,23 @@ namespace Chess.Presentation
         void UpdateDailyMission()
         {
             if (DailySystem.Instance == null) return;
-            int wins = DailySystem.Instance.GetMissionWins();
-            int capped = Mathf.Min(wins, 3);
+            int wins   = DailySystem.Instance.GetMissionWins();
+            int target = Mathf.Max(1, DailySystem.Instance.GetMissionTarget());
+            int capped = Mathf.Min(wins, target);
 
             if (missionProgressFill != null)
-                missionProgressFill.fillAmount = capped / 3f;
+                missionProgressFill.fillAmount = (float)capped / target;
             if (missionProgressText != null)
-                missionProgressText.text = $"( {capped} / 3 )";
+                missionProgressText.text = $"( {capped} / {target} )";
         }
 
-        void OnDailyBonusClicked()
+        async void OnDailyBonusClicked()
         {
-            if (DailySystem.Instance?.ClaimDailyBonus() == true)
-                UpdateDailyBonus();
+            if (DailySystem.Instance == null) return;
+            if (dailyBonusButton != null) dailyBonusButton.interactable = false;
+            await DailySystem.Instance.ClaimDailyBonusAsync();
+            if (this == null) return;
+            UpdateDailyBonus();
         }
 
         void OnFirebaseLogin(string uid)
@@ -338,9 +343,14 @@ namespace Chess.Presentation
             }
         }
 
+        void OnDestroy()
+        {
+            Chess.Core.FirebaseManager.Instance?.UnsubscribeDataChanged(OnFirestoreDataReady);
+        }
+
         void OnFirestoreDataReady(Chess.Core.FirestorePlayerData data)
         {
-            if (data == null) return;
+            if (data == null || this == null) return;
             // 랭크 포인트 서버 값 반영
             Chess.Core.RankSystem.SetFromServer(data.rankPoints);
             UpdateRank();

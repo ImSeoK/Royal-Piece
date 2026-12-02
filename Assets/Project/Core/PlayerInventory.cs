@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace Chess.Core
@@ -7,10 +8,16 @@ namespace Chess.Core
     public class PlayerInventoryData
     {
         public List<OwnedUnitInstance> ownedUnits = new List<OwnedUnitInstance>();
-        public int currency = 1000;
+        public int currency = 0;
         public int gems = 0;
     }
 
+    /// <summary>
+    /// 보유 재화·유닛. 진짜 값은 서버(users/{uid})에 있고, 여기는 화면 표시용 사본.
+    /// - 서버 변경은 FirebaseManager 실시간 리스너로 들어와 ApplyFromServer 에서 반영
+    /// - 강화/판매/교환/뽑기는 서버 함수 호출 → 응답으로 즉시 반영 → 리스너가 최종 값으로 다시 맞춤
+    /// - PlayerPrefs 캐시는 오프라인(AI 대전)·로딩 전 표시용
+    /// </summary>
     public class PlayerInventory : MonoBehaviour
     {
         public static PlayerInventory Instance { get; private set; }
@@ -18,15 +25,15 @@ namespace Chess.Core
         [Header("보유 유닛 인스턴스")]
         public List<OwnedUnitInstance> ownedUnitInstances = new List<OwnedUnitInstance>();
 
-        [Header("골드")]
-        public int currency = 1000;
+        [Header("재화 (서버 값 사본 — 직접 수정해도 서버에 반영되지 않음)")]
+        public int currency = 0;
         public int gems = 0;
 
         [Header("전체 유닛 데이터베이스")]
         public List<UnitDefinition> allUnitsDatabase = new List<UnitDefinition>();
 
-        [Header("Debug")]
-        public bool ignoreFirestore = false;
+        /// <summary>재화·유닛이 바뀔 때마다 (화면 갱신용)</summary>
+        public event System.Action OnChanged;
 
         public List<UnitDefinition> ownedUnits
         {
@@ -50,7 +57,7 @@ namespace Chess.Core
             {
                 Instance = this;
                 DontDestroyOnLoad(gameObject);
-                LoadInventory(); // 빠른 로컬 로드 (오프라인 안전)
+                LoadInventory(); // 빠른 로컬 로드 (오프라인 표시용)
             }
             else
                 Destroy(gameObject);
@@ -58,19 +65,22 @@ namespace Chess.Core
 
         void Start()
         {
-            // Awake가 모두 끝난 후 구독 → FirebaseManager 초기화 순서와 무관
             if (Instance != this) return;
-            FirebaseManager.Instance?.SubscribeDataReady(ApplyFromFirestore);
+            FirebaseManager.Instance?.SubscribeDataChanged(ApplyFromServer);
         }
 
-        /// <summary>Firestore에서 로드한 데이터로 로컬 상태 덮어쓰기.</summary>
-        void ApplyFromFirestore(FirestorePlayerData data)
+        void OnDestroy()
         {
-            if (data == null) return; // 신규 유저 — 로컬 데이터 유지
-            if (ignoreFirestore) return; // Debug: Firestore 덮어쓰기 무시
+            if (Instance == this) FirebaseManager.Instance?.UnsubscribeDataChanged(ApplyFromServer);
+        }
 
-            // 서버에 currency가 아직 없으면(기존 문서) 로컬 값 유지 → 다음 저장 때 서버에 기록됨
-            if (data.hasCurrency) currency = data.currency;
+        // ─── 서버 → 로컬 반영 ────────────────────────────────────────
+
+        void ApplyFromServer(FirestorePlayerData data)
+        {
+            if (data == null) return;
+
+            currency = data.currency;
             gems     = data.gems;
             ownedUnitInstances.Clear();
             foreach (var entry in data.ownedUnits)
@@ -81,124 +91,121 @@ namespace Chess.Core
                     enhanceLevel = entry.enhanceLevel,
                 });
             }
+            RankSystem.SetFromServer(data.rankPoints);
 
-            // 로컬 캐시도 갱신
             SaveInventoryLocal();
-            Debug.Log($"[Inventory] Firestore 동기화 완료: {ownedUnitInstances.Count}개 유닛, {currency} 골드");
+            OnChanged?.Invoke();
         }
 
-        public void AddUnit(UnitDefinition unit)
+        /// <summary>서버 함수 응답의 재화 요약(currency/gems/rankPoints)을 즉시 반영</summary>
+        public void ApplySummary(ServerApi.Result r)
         {
-            if (unit == null) return;
-            ownedUnitInstances.Add(new OwnedUnitInstance(unit.unitName));
-            SaveInventory();
-            Debug.Log("[Inventory] " + unit.unitName + " 획득!");
+            if (r == null || !r.ok) return;
+            bool changed = false;
+            if (r.data.ContainsKey("currency")) { currency = r.Int("currency"); changed = true; }
+            if (r.data.ContainsKey("gems"))     { gems     = r.Int("gems");     changed = true; }
+            if (r.data.ContainsKey("rankPoints")) RankSystem.SetFromServer(r.Int("rankPoints"));
+            if (changed) { SaveInventoryLocal(); OnChanged?.Invoke(); }
         }
 
-        public bool TryEnhance(OwnedUnitInstance target)
+        // ─── 서버 행동 ──────────────────────────────────────────────
+
+        /// <summary>강화. 재료는 같은 유닛, 개수는 등급별(EconomyConfig). 성공 시 로컬도 즉시 갱신.</summary>
+        public async Task<ServerApi.Result> EnhanceAsync(OwnedUnitInstance target, List<OwnedUnitInstance> materials)
         {
-            if (target == null) return false;
-            if (target.enhanceLevel >= 10) { Debug.LogWarning("[Enhance] 최대 레벨!"); return false; }
+            var ids = new List<object>();
+            foreach (var m in materials) if (m != null) ids.Add(m.instanceId);
 
-            UnitDefinition def = GetDefinition(target.unitName);
-            if (def == null) return false;
-
-            if (currency < def.enhanceGoldCost) { Debug.LogWarning("[Enhance] 골드 부족!"); return false; }
-
-            int materialCount = CountMaterials(target);
-            if (materialCount < def.enhanceMaterialCount)
+            var r = await ServerApi.Call("enhanceUnit", new Dictionary<string, object>
             {
-                Debug.LogWarning("[Enhance] 재료 부족! 필요: " + def.enhanceMaterialCount + ", 보유: " + materialCount);
-                return false;
-            }
-
-            ConsumeMaterials(target, def.enhanceMaterialCount);
-            SpendCurrency(def.enhanceGoldCost);
-            target.enhanceLevel++;
-            SaveInventory();
-            Debug.Log("[Enhance] " + target.unitName + " +" + target.enhanceLevel + " 성공!");
-            return true;
-        }
-
-        int CountMaterials(OwnedUnitInstance target)
-        {
-            int count = 0;
-            foreach (var inst in ownedUnitInstances)
-                if (inst != target && inst.unitName == target.unitName) count++;
-            return count;
-        }
-
-        void ConsumeMaterials(OwnedUnitInstance target, int count)
-        {
-            int removed = 0;
-            var toRemove = new List<OwnedUnitInstance>();
-            foreach (var inst in ownedUnitInstances)
+                { "targetId", target.instanceId },
+                { "materialIds", ids },
+            });
+            if (r.ok)
             {
-                if (inst != target && inst.unitName == target.unitName)
-                {
-                    toRemove.Add(inst);
-                    if (++removed >= count) break;
-                }
+                RemoveLocal(ids);
+                var t = r.Dict("target");
+                if (t != null) target.enhanceLevel = System.Convert.ToInt32(t["enhanceLevel"]);
+                SaveInventoryLocal();
+                OnChanged?.Invoke();
             }
-            foreach (var r in toRemove) ownedUnitInstances.Remove(r);
+            return r;
         }
 
-        public void SellUnit(OwnedUnitInstance target)
+        /// <summary>여러 유닛 판매</summary>
+        public async Task<ServerApi.Result> SellAsync(List<OwnedUnitInstance> units)
         {
-            if (target == null) return;
-            UnitDefinition def = GetDefinition(target.unitName);
-            int sellPrice = def != null ? GetSellPrice(def.rarity) : 50;
-            ownedUnitInstances.Remove(target);
-            AddCurrency(sellPrice);
-            SaveInventory();
-            Debug.Log("[Sell] " + target.unitName + " 판매 -> +" + sellPrice + " 골드");
-        }
-
-        int GetSellPrice(UnitRarity rarity)
-        {
-            switch (rarity)
+            var ids = new List<object>();
+            foreach (var u in units) if (u != null) ids.Add(u.instanceId);
+            var r = await ServerApi.Call("sellUnits", new Dictionary<string, object> { { "instanceIds", ids } });
+            if (r.ok)
             {
-                case UnitRarity.Common: return 50;
-                case UnitRarity.Rare: return 150;
-                case UnitRarity.Epic: return 400;
-                case UnitRarity.Legendary: return 1000;
-                default: return 50;
+                RemoveLocal(ids);
+                SaveInventoryLocal();
+                OnChanged?.Invoke();
             }
+            return r;
         }
 
-        public bool SpendCurrency(int amount)
+        /// <summary>지정 교환 — 같은 등급 유닛 N개 + 골드 → 원하는 유닛 1개</summary>
+        public async Task<ServerApi.Result> ExchangeAsync(string targetUnitName, List<OwnedUnitInstance> materials)
         {
-            if (currency < amount) { Debug.LogWarning("[Inventory] 골드 부족!"); return false; }
-            currency -= amount;
-            SaveInventory();
-            return true;
+            var ids = new List<object>();
+            foreach (var m in materials) if (m != null) ids.Add(m.instanceId);
+            var r = await ServerApi.Call("exchangeUnit", new Dictionary<string, object>
+            {
+                { "targetUnitName", targetUnitName },
+                { "materialIds", ids },
+            });
+            if (r.ok)
+            {
+                RemoveLocal(ids);
+                AddLocal(r.Dict("added"));
+                SaveInventoryLocal();
+                OnChanged?.Invoke();
+            }
+            return r;
         }
 
-        public void AddCurrency(int amount)
+        /// <summary>서버가 돌려준 유닛 인스턴스({instanceId, unitName, enhanceLevel})를 로컬에 추가</summary>
+        public OwnedUnitInstance AddLocal(Dictionary<string, object> inst)
         {
-            currency += amount;
-            SaveInventory();
+            if (inst == null) return null;
+            string id = inst.TryGetValue("instanceId", out var i) ? i?.ToString() : null;
+            if (string.IsNullOrEmpty(id) || ownedUnitInstances.Exists(u => u.instanceId == id)) return null;
+            var o = new OwnedUnitInstance(inst["unitName"].ToString())
+            {
+                instanceId   = id,
+                enhanceLevel = inst.TryGetValue("enhanceLevel", out var lv) ? System.Convert.ToInt32(lv) : 0,
+            };
+            ownedUnitInstances.Add(o);
+            return o;
         }
 
-        public bool SpendGems(int amount)
-        {
-            if (gems < amount) { Debug.LogWarning("[Inventory] 로열 젬 부족!"); return false; }
-            gems -= amount;
-            SaveInventory();
-            return true;
-        }
-
-        public void AddGems(int amount)
-        {
-            gems += amount;
-            SaveInventory();
-        }
-
-        public void SaveInventory()
+        public void NotifyChanged()
         {
             SaveInventoryLocal();
-            SaveInventoryFirestore();
+            OnChanged?.Invoke();
         }
+
+        void RemoveLocal(List<object> ids)
+        {
+            var set = new HashSet<string>();
+            foreach (var id in ids) set.Add(id.ToString());
+            ownedUnitInstances.RemoveAll(u => set.Contains(u.instanceId));
+        }
+
+        // ─── 표시용 계산 ────────────────────────────────────────────
+
+        public int GetEnhanceCost(OwnedUnitInstance inst)
+        {
+            var def = GetDefinition(inst.unitName);
+            return def != null ? EconomyConfig.EnhanceCost(def.rarity, inst.enhanceLevel) : 0;
+        }
+
+        public int GetSellPrice(UnitRarity rarity) => EconomyConfig.GetSellPrice(rarity);
+
+        // ─── 로컬 캐시 ──────────────────────────────────────────────
 
         void SaveInventoryLocal()
         {
@@ -212,103 +219,44 @@ namespace Chess.Core
             PlayerPrefs.Save();
         }
 
-        void SaveInventoryFirestore()
-        {
-            var fm = FirebaseManager.Instance;
-            if (fm == null || !fm.IsLoggedIn) return;
-
-            var fsData = BuildFirestoreData();
-            fm.SavePlayerData(fsData);
-        }
-
-        FirestorePlayerData BuildFirestoreData()
-        {
-            var fsData = new FirestorePlayerData
-            {
-                currency    = currency,
-                gems        = gems,
-                rankPoints  = RankSystem.GetPoints(),
-                lastDailyBonus    = PlayerPrefs.GetString("daily_bonus_date",      ""),
-                dailyMissionDate  = PlayerPrefs.GetString("daily_mission_date",    ""),
-                dailyMissionWins  = PlayerPrefs.GetInt   ("daily_mission_wins",    0),
-                dailyMissionClaimed = PlayerPrefs.GetInt ("daily_mission_claimed", 0) == 1,
-            };
-            foreach (var inst in ownedUnitInstances)
-                fsData.ownedUnits.Add(new OwnedUnitEntry
-                {
-                    instanceId   = inst.instanceId,
-                    unitName     = inst.unitName,
-                    enhanceLevel = inst.enhanceLevel,
-                });
-            return fsData;
-        }
-
         public void LoadInventory()
         {
-            if (!PlayerPrefs.HasKey(SAVE_KEY)) { GiveStarterUnits(); return; }
+            // 시작 재화·유닛은 서버(initPlayer)가 지급. 캐시가 없으면 서버 로드 전까지 빈 상태.
+            if (!PlayerPrefs.HasKey(SAVE_KEY)) return;
             string json = PlayerPrefs.GetString(SAVE_KEY);
             PlayerInventoryData data = JsonUtility.FromJson<PlayerInventoryData>(json);
             currency = data.currency;
             gems     = data.gems;
             ownedUnitInstances = data.ownedUnits ?? new List<OwnedUnitInstance>();
-            Debug.Log("[Inventory] 로드 완료: " + ownedUnitInstances.Count + "개, " + currency + " 골드");
-        }
-
-        void GiveStarterUnits()
-        {
-            AddStarterUnit("WRook", 2);
-            AddStarterUnit("WKnight", 2);
-            AddStarterUnit("WBishop", 2);
-            AddStarterUnit("WQueen", 1);
-            // 퀸 3종
-            AddStarterUnit("레나", 1);
-            AddStarterUnit("리세", 1);
-            AddStarterUnit("엘로비아", 1);
-            // 나이트 에픽+
-            AddStarterUnit("돔", 1);
-            AddStarterUnit("JS", 1);
-            AddStarterUnit("벨크라스", 1);
-            AddStarterUnit("제피로스", 1);
-            AddStarterUnit("글래시온", 1);
-            // 룩 에픽+
-            AddStarterUnit("모노", 1);
-            AddStarterUnit("워든", 1);
-            AddStarterUnit("팔라디움", 1);
-            // 비숍 에픽+
-            AddStarterUnit("크로노스", 1);
-            AddStarterUnit("르미엘", 1);
-            AddStarterUnit("모르카", 1);
-            AddStarterUnit("시르반", 1);
-            AddStarterUnit("아스트레오", 1);
-            // 인챈터 에픽+
-            AddStarterUnit("아노말리", 1);
-            AddStarterUnit("벨", 1);
-            AddStarterUnit("미요", 1);
-            AddStarterUnit("연각", 1);
-            AddStarterUnit("연무", 1);
-            AddStarterUnit("카이로스", 1);
-            currency = 99999;
-            gems     = 9999;
-            SaveInventory();
-        }
-
-        void AddStarterUnit(string unitName, int count)
-        {
-            UnitDefinition unit = GetDefinition(unitName);
-            if (unit == null) { Debug.LogWarning("[Inventory] " + unitName + " 없음!"); return; }
-            for (int i = 0; i < count; i++)
-                ownedUnitInstances.Add(new OwnedUnitInstance(unitName));
+            Debug.Log("[Inventory] 캐시 로드: " + ownedUnitInstances.Count + "개, " + currency + " 골드");
         }
 
         public UnitDefinition GetDefinition(string unitName)
             => allUnitsDatabase.Find(u => u.unitName == unitName);
 
+        /// <summary>로컬 캐시만 삭제 (서버 데이터는 그대로 — 다음 로드 때 서버 값으로 복구)</summary>
         public void ResetInventory()
         {
             PlayerPrefs.DeleteKey(SAVE_KEY);
             ownedUnitInstances.Clear();
             currency = 0;
-            GiveStarterUnits();
+            gems = 0;
+            OnChanged?.Invoke();
         }
+
+        // ─── 개발용 ─────────────────────────────────────────────────
+        // 에디터(에뮬레이터)에서는 누구나, 실서버에서는 config/admins 에 등록된 계정만 동작
+
+        [ContextMenu("DEV: 젬 10000 + 골드 100000")]
+        void DevGrantCurrency() => _ = ServerApi.Dev(new Dictionary<string, object> { { "gems", 10000 }, { "currency", 100000 } });
+
+        [ContextMenu("DEV: 가챠 유닛 전부 1개씩")]
+        void DevGrantAllUnits() => _ = ServerApi.Dev(new Dictionary<string, object> { { "allUnits", true } });
+
+        [ContextMenu("DEV: 오늘 출석/미션 초기화")]
+        void DevResetDaily() => _ = ServerApi.Dev(new Dictionary<string, object> { { "resetDaily", true } });
+
+        [ContextMenu("DEV: 주간 시즌 종료 실행 (에뮬레이터)")]
+        void DevSeasonReset() => _ = ServerApi.Dev(new Dictionary<string, object> { { "runSeasonReset", true } });
     }
 }

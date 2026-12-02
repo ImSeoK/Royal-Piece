@@ -163,7 +163,7 @@ namespace Chess.Presentation
             slotButtons.Clear();
             slotIconImages.Clear();
 
-            int need = targetDef.enhanceMaterialCount;
+            int need = EconomyConfig.EnhanceMaterialCount(targetDef.rarity);
             selectedMaterials = new List<OwnedUnitInstance>(new OwnedUnitInstance[need]);
 
             for (int i = 0; i < need; i++)
@@ -195,7 +195,7 @@ namespace Chess.Presentation
             int filled = 0;
             foreach (var m in selectedMaterials) if (m != null) filled++;
             if (materialCountText != null)
-                materialCountText.text = $"{filled}/{targetDef.enhanceMaterialCount}";
+                materialCountText.text = $"{filled}/{EconomyConfig.EnhanceMaterialCount(targetDef.rarity)}";
         }
 
         // 재료 피커 ───────────────────────────────────────────────────────────
@@ -303,28 +303,44 @@ namespace Chess.Presentation
 
         // 골드 비용 / 버튼 ────────────────────────────────────────────────────
 
+        int CurrentCost => EconomyConfig.EnhanceCost(targetDef.rarity, targetInstance.enhanceLevel);
+
         void UpdateGold()
         {
-            if (goldCostText != null) goldCostText.text = $"{targetDef.enhanceGoldCost:N0}";
+            if (goldCostText != null) goldCostText.text = $"{CurrentCost:N0}";
             if (goldCurrentText != null) goldCurrentText.text = $"{PlayerInventory.Instance.currency:N0}";
         }
+
+        bool _enhancing;
 
         void UpdateEnhanceButton()
         {
             if (enhanceButton == null) return;
-            bool can = IsAllSlotsFilled()
-                && targetInstance.enhanceLevel < 10
-                && PlayerInventory.Instance.currency >= targetDef.enhanceGoldCost;
+            bool can = !_enhancing
+                && IsAllSlotsFilled()
+                && targetInstance.enhanceLevel < EconomyConfig.EnhanceMaxLevel
+                && PlayerInventory.Instance.currency >= CurrentCost;
             enhanceButton.interactable = can;
         }
 
-        void OnEnhanceClicked()
+        async void OnEnhanceClicked()
         {
-            foreach (var mat in selectedMaterials)
-                if (mat != null) PlayerInventory.Instance.ownedUnitInstances.Remove(mat);
+            if (_enhancing) return;
+            _enhancing = true;
+            UpdateEnhanceButton();
 
-            targetInstance.enhanceLevel++;
-            PlayerInventory.Instance.SpendCurrency(targetDef.enhanceGoldCost);
+            // 서버 강화 (재료 검증·골드 차감·레벨 상승 모두 서버)
+            var r = await PlayerInventory.Instance.EnhanceAsync(targetInstance, selectedMaterials);
+            _enhancing = false;
+            if (this == null) return;
+
+            if (!r.ok)
+            {
+                Debug.LogWarning($"[Enhance] 실패: {r.error}");
+                UpdateGold();
+                UpdateEnhanceButton();
+                return;
+            }
 
             selectedMaterials.Clear();
             SetupTargetPanel();

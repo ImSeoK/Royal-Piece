@@ -88,7 +88,7 @@ namespace Chess.Presentation
         // 뽑기 진입점
         // ─────────────────────────────────────────────
 
-        void OnSinglePullClicked()
+        async void OnSinglePullClicked()
         {
             if (_isPulling) return;
             _isPulling = true;
@@ -98,16 +98,18 @@ namespace Chess.Presentation
             currentResults.Clear();
             SnapshotExistingUnits();
 
-            UnitDefinition result;
-            if (!gachaSystem.TryPullSingle(out result)) return;
-            if (result != null) currentResults.Add(result);
+            // 서버 뽑기 (젬 차감·확률·천장 모두 서버)
+            var results = await gachaSystem.PullAsync(1);
+            if (this == null) return;   // 응답 대기 중 씬 이동
+            if (results == null || results.Count == 0) { OnPullFailed(); return; }
+            currentResults.Add(results[0]);
 
             AudioManager.Instance?.Play("sfx_gacha_start");
             if (revealCoroutine != null) StopCoroutine(revealCoroutine);
             revealCoroutine = StartCoroutine(SinglePullSequence());
         }
 
-        void OnTenPullClicked()
+        async void OnTenPullClicked()
         {
             if (_isPulling) return;
             _isPulling = true;
@@ -117,13 +119,22 @@ namespace Chess.Presentation
             currentResults.Clear();
             SnapshotExistingUnits();
 
-            List<UnitDefinition> results;
-            if (!gachaSystem.TryPullTen(out results)) return;
+            var results = await gachaSystem.PullAsync(10);
+            if (this == null) return;
+            if (results == null || results.Count == 0) { OnPullFailed(); return; }
             currentResults = results;
 
             AudioManager.Instance?.Play("sfx_gacha_start");
             if (revealCoroutine != null) StopCoroutine(revealCoroutine);
             revealCoroutine = StartCoroutine(TenPullSequence());
+        }
+
+        /// <summary>뽑기 실패 (젬 부족·통신 실패) — 버튼 복구</summary>
+        void OnPullFailed()
+        {
+            Debug.LogWarning($"[GachaManager] 뽑기 실패: {gachaSystem.LastError}");
+            _isPulling = false;
+            UpdateHUD();
         }
 
         // ─────────────────────────────────────────────

@@ -55,8 +55,10 @@ namespace Chess.Core
         public float displayScale = 0.85f;  // 타일 크기 대비 기물 표시 비율 (1.0 = 타일과 동일)
 
         [Header("강화 설정")]
-        public int enhanceGoldCost = 500;       
-        public int enhanceMaterialCount         
+        [Tooltip("미사용 — 강화 비용은 서버 config(enhance.goldPerLevel × 목표 레벨). EconomyConfig 참고")]
+        public int enhanceGoldCost = 500;
+        /// <summary>표시용 기본값. 실제 기준은 서버 config(enhance.materials) — EconomyConfig.EnhanceMaterialCount 사용 권장</summary>
+        public int enhanceMaterialCount
         {
             get
             {

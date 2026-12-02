@@ -101,6 +101,7 @@ const DEFAULTS = {
             gem_small:        { gems: 1000 },
             gem_medium:       { gems: 6000 },
             gem_large:        { gems: 15000 },
+            starter_pack:     { gems: 3000 },
             currency_small:   { currency: 5000 },
             currency_medium:  { currency: 30000 },
             currency_large:   { currency: 80000 },

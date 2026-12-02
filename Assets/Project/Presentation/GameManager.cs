@@ -192,17 +192,15 @@ namespace Chess.Presentation
             enabled = false;
 
             int opponentID = 1 - _localPlayerID;  // 항복자 기준 상대 = 승자
-            int rankDelta  = rankedMode ? -8 : 0;
 
             PlayerPrefs.SetInt("stat_losses", PlayerPrefs.GetInt("stat_losses", 0) + 1);
             PlayerPrefs.SetInt("stat_total",  PlayerPrefs.GetInt("stat_total",  0) + 1);
             PlayerPrefs.Save();
 
-            PlayerInventory.Instance?.AddCurrency(15);  // TODO Phase 2: 온라인 골드는 서버 지급으로 이관
-            if (rankedMode && !_isOnlineMode) Chess.Core.RankSystem.AddLoss();
-
-            _ = SubmitGameLog(opponentID);
-            victoryUI?.Show(opponentID, 15, 0, rankDelta, rankedMode, _localPlayerID, !_isOnlineMode);
+            // 보상은 서버가 대전 로그를 검증한 뒤 지급 — 여기는 예상값 표시만
+            if (!_isOnlineMode) DailySystem.Instance?.ReportAiGame(false);
+            _ = SubmitGameLog(opponentID, "forfeit");
+            ShowResult(opponentID, rankedMode);
         }
 
         /// <summary>온라인 모드: 상대가 항복 RPC를 보냈을 때 호출 → 본인은 승리.</summary>
@@ -213,15 +211,25 @@ namespace Chess.Presentation
             _gameEnded = true;
             Debug.Log($"[GameManager] 상대 항복 수신 → 승리");
             enabled = false;
-            int goldReward = 40;
-            int rankDelta  = isRankedMode ? 15 : 0;
-            PlayerInventory.Instance?.AddCurrency(goldReward);  // TODO Phase 2: 온라인 골드는 서버 지급으로 이관
-            if (isRankedMode && !_isOnlineMode) Chess.Core.RankSystem.AddWin();
             PlayerPrefs.SetInt("stat_wins",  PlayerPrefs.GetInt("stat_wins",  0) + 1);
             PlayerPrefs.SetInt("stat_total", PlayerPrefs.GetInt("stat_total", 0) + 1);
             PlayerPrefs.Save();
-            _ = SubmitGameLog(_localPlayerID);
-            victoryUI?.Show(_localPlayerID, goldReward, 0, rankDelta, isRankedMode, _localPlayerID, !_isOnlineMode);
+            _ = SubmitGameLog(_localPlayerID, "forfeit");
+            ShowResult(_localPlayerID, isRankedMode);
+        }
+
+        /// <summary>
+        /// 결과 패널 표시. 골드·랭크 점수는 서버가 대전 로그 검증 후 지급하므로 여기 숫자는 예상값.
+        /// AI 대전은 재화 보상 없음 (업적 진행만).
+        /// </summary>
+        void ShowResult(int winnerID, bool rankedMode)
+        {
+            bool localWin = winnerID == _localPlayerID;
+            int gold = _isOnlineMode ? (localWin ? EconomyConfig.MatchGoldWin : EconomyConfig.MatchGoldLoss) : 0;
+            int rankDelta = rankedMode && _isOnlineMode ? Chess.Core.RankSystem.PredictDelta(localWin) : 0;
+            int ownedAfter = (PlayerInventory.Instance?.currency ?? 0) + gold;
+            int pointsAfter = Mathf.Max(0, Chess.Core.RankSystem.GetPoints() + rankDelta);
+            victoryUI?.Show(winnerID, gold, 0, rankDelta, rankedMode, _localPlayerID, !_isOnlineMode, ownedAfter, pointsAfter);
         }
 
         /// <summary>온라인 모드: 상대방 이동 RPC 수신 시 호출.</summary>
@@ -1157,7 +1165,7 @@ namespace Chess.Presentation
         }
 
         /// <summary>온라인 게임 종료 시 이벤트 로그를 Firestore gameLogs에 제출.</summary>
-        async Task SubmitGameLog(int winnerPlayerID)
+        async Task SubmitGameLog(int winnerPlayerID, string endReason = "king")
         {
             if (!_isOnlineMode) return;
             if (FirebaseManager.Instance == null || !FirebaseManager.Instance.IsLoggedIn) return;
@@ -1190,6 +1198,7 @@ namespace Chess.Presentation
                 { "player1uid",     p1uid },
                 { "winnerPlayerID", winnerPlayerID },
                 { "isRanked",       isRankedMode },
+                { "endReason",      endReason },
                 { "events",         events },
             };
 
@@ -1338,11 +1347,8 @@ namespace Chess.Presentation
             matchWinners.Add(winnerID);
             completedMatches++;
 
-            // 골드 보상 및 랭크 포인트 (온라인: localPlayerID 기준, 오프라인: Player0 기준)
+            // 보상(골드·랭크·미션)은 서버가 지급 — 온라인은 대전 로그 제출, AI는 업적 진행 보고만
             bool localWin    = winnerID == _localPlayerID;
-            int baseGold     = localWin ? 40 : 15;
-            int missionBonus = 0;
-            int rankDelta    = 0;
 
             // 전적 누적 저장 (관전 모드 제외)
             if (!turnManager.IsSpectatorMode)
@@ -1360,25 +1366,7 @@ namespace Chess.Presentation
                 PlayerPrefs.SetInt("stat_total",  savedTotal);
                 PlayerPrefs.Save();
 
-                PlayerInventory.Instance?.AddCurrency(baseGold);  // TODO Phase 2: 온라인 골드는 서버 지급으로 이관
-
-                if (localWin)
-                {
-                    missionBonus = DailySystem.Instance?.RecordWin() ?? 0;
-                    if (isRankedMode)
-                    {
-                        rankDelta = 15;
-                        if (!_isOnlineMode) Chess.Core.RankSystem.AddWin();
-                    }
-                }
-                else
-                {
-                    if (isRankedMode)
-                    {
-                        rankDelta = -8;
-                        if (!_isOnlineMode) Chess.Core.RankSystem.AddLoss();
-                    }
-                }
+                if (!_isOnlineMode) DailySystem.Instance?.ReportAiGame(localWin);
             }
 
             if (turnManager.IsSpectatorMode && completedMatches < spectatorMatchCount)
@@ -1397,7 +1385,7 @@ namespace Chess.Presentation
                     Debug.Log($"[관전] 전체 종료 ({spectatorMatchCount}판) — Player0: {p0wins}승 / Player1: {p1wins}승");
                 }
                 if (_isOnlineMode) _ = SubmitGameLog(winnerID);
-                victoryUI?.Show(winnerID, baseGold, missionBonus, rankDelta, isRankedMode, _localPlayerID, !_isOnlineMode);
+                ShowResult(winnerID, isRankedMode);
                 enabled = false;
             }
         }

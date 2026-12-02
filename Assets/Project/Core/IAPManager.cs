@@ -21,6 +21,7 @@ namespace Chess.Core
         public const string CURRENCY_LARGE   = "currency_large";
         public const string CURRENCY_STARTER = "currency_starter";
 
+        // 표시용 수량 (실제 지급량은 서버 functions/src/config.js iap.products 기준 — 같이 맞출 것)
         public static int GetGemAmount(string productId) => productId switch
         {
             GEM_SMALL    => 1000,
@@ -125,21 +126,22 @@ namespace Chess.Core
 
         // ─── 구매 콜백 ─────────────────────────────────────────────
 
-        void OnPurchasePending(PendingOrder pendingOrder)
+        async void OnPurchasePending(PendingOrder pendingOrder)
         {
             string productId = pendingOrder.CartOrdered.Items()
                 ?.FirstOrDefault()?.Product?.definition?.id ?? "";
 
             Debug.Log($"[IAP] 구매 대기: {productId}");
 
-            // TODO: 출시 전 반드시 Cloud Function 영수증 검증으로 교체
-            int gems = GetGemAmount(productId);
-            if (gems > 0 && PlayerInventory.Instance != null)
-                PlayerInventory.Instance.AddGems(gems);
-
-            int currency = GetCurrencyAmount(productId);
-            if (currency > 0 && PlayerInventory.Instance != null)
-                PlayerInventory.Instance.AddCurrency(currency);
+            // 지급은 서버(purchaseGrant)가 함. 지급 성공 시에만 스토어에 구매 확정.
+            // TODO: 영수증 서버 검증 (개발자 계정 생성 후) — 그 전까지 실서버는 지급을 거부하므로 확정되지 않음
+            var r = await ServerApi.Call("purchaseGrant", new Dictionary<string, object> { { "productId", productId } });
+            if (!r.ok)
+            {
+                Debug.LogWarning($"[IAP] 서버 지급 실패 — 구매 미확정: {r.error}");
+                OnPurchaseError?.Invoke(r.error ?? "구매 처리에 실패했습니다.");
+                return;
+            }
 
             _purchaseService.ConfirmPurchase(pendingOrder);
         }

@@ -236,10 +236,19 @@ namespace Chess.Presentation
             if (sellConfirmButton != null) sellConfirmButton.interactable = multiSelected.Count > 0;
         }
 
-        void OnSellConfirm()
+        bool _selling;
+
+        async void OnSellConfirm()
         {
-            foreach (var inst in new List<OwnedUnitInstance>(multiSelected))
-                PlayerInventory.Instance.SellUnit(inst);
+            if (_selling) return;
+            _selling = true;
+            if (sellConfirmButton != null) sellConfirmButton.interactable = false;
+
+            var r = await PlayerInventory.Instance.SellAsync(new List<OwnedUnitInstance>(multiSelected));
+            _selling = false;
+            if (this == null) return;
+            if (!r.ok) Debug.LogWarning($"[Sell] 실패: {r.error}");
+
             ExitMultiSelectMode();
             RefreshGrid();
         }
@@ -270,16 +279,6 @@ namespace Chess.Presentation
 
         // 유틸 ──────────────────────────────────────────────────────────────────
 
-        int GetSellPrice(UnitRarity rarity)
-        {
-            switch (rarity)
-            {
-                case UnitRarity.Common: return 50;
-                case UnitRarity.Rare: return 150;
-                case UnitRarity.Epic: return 400;
-                case UnitRarity.Legendary: return 1000;
-                default: return 50;
-            }
-        }
+        int GetSellPrice(UnitRarity rarity) => EconomyConfig.GetSellPrice(rarity);
     }
 }

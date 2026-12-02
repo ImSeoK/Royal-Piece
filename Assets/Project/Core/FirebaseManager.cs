@@ -14,20 +14,50 @@ using AppleAuth.Native;
 
 namespace Chess.Core
 {
-    /// <summary>Firestore에서 로드/저장하는 플레이어 전체 데이터</summary>
+    /// <summary>
+    /// 서버(users/{uid}) 플레이어 데이터. 게임 데이터는 서버만 수정하고, 클라이언트는 실시간 리스너로 받아 표시만 함.
+    /// </summary>
     public class FirestorePlayerData
     {
         public int currency;
-        /// <summary>서버 문서에 currency 필드가 실제로 있었는지. 없으면 로컬 값 유지.</summary>
-        public bool hasCurrency;
         public int gems;
         public List<OwnedUnitEntry> ownedUnits = new List<OwnedUnitEntry>();
         public int rankPoints;
-        public string lastDailyBonus    = "";
-        public string dailyMissionDate  = "";
-        public int dailyMissionWins;
-        public bool dailyMissionClaimed;
-        public string email             = "";
+        public int rankStreak;
+        public int rankBestDivision;
+        public int pity;
+        public PeriodState daily  = new PeriodState();
+        public PeriodState weekly = new PeriodState();
+        public int attendanceDays;
+        public Dictionary<string, int> stats = new Dictionary<string, int>();
+        public List<string> achievementsClaimed = new List<string>();
+        public string email = "";
+
+        /// <summary>daily 블록이 오늘(05:00 KST 기준) 것인지. 아니면 표시상 0으로 취급.</summary>
+        public bool IsDailyCurrent => daily.key == EconomyConfig.TodayKey();
+
+        public int Stat(string key) => stats.TryGetValue(key, out var v) ? v : 0;
+    }
+
+    /// <summary>일일/주간 미션 진행 상태</summary>
+    public class PeriodState
+    {
+        public string key = "";
+        public int games, wins, completeDays, rankedGames;
+        public bool attended;
+        public List<string> claimed = new List<string>();
+
+        public int Get(string stat)
+        {
+            switch (stat)
+            {
+                case "games":        return games;
+                case "wins":         return wins;
+                case "completeDays": return completeDays;
+                case "rankedGames":  return rankedGames;
+                default:             return 0;
+            }
+        }
     }
 
     public class OwnedUnitEntry
@@ -73,8 +103,10 @@ namespace Chess.Core
         public event Action<string> OnLoginFailed;
         /// <summary>Firebase 초기화 완료 + 기존 세션 없음 → 로그인 버튼 표시 신호</summary>
         public event Action OnFirebaseReady;
-        /// <summary>Firestore 데이터 로드 완료 시. null이면 신규 유저.</summary>
+        /// <summary>서버 데이터 첫 로드 완료 시 (1회). null이면 서버 사용 불가(오프라인/클론).</summary>
         public event Action<FirestorePlayerData> OnDataReady;
+        /// <summary>서버 데이터가 바뀔 때마다 (재화·유닛·랭크 등). 실시간 리스너.</summary>
+        public event Action<FirestorePlayerData> OnDataChanged;
         /// <summary>계정 연동 완료 시 (UID 전달)</summary>
         public event Action<string> OnLinkSuccess;
         /// <summary>계정 연동 실패 시 (에러 메시지 전달)</summary>
@@ -86,6 +118,10 @@ namespace Chess.Core
         FirebaseAuth      _auth;
         FirebaseFirestore _db;
         IAppleAuthManager _appleAuthManager;
+        ListenerRegistration _userListener;
+
+        /// <summary>서버 함수/Firestore를 실제로 쓸 수 있는 상태인지 (ParrelSync 클론은 false)</summary>
+        public bool IsServerAvailable => _auth != null && _db != null;
 
         bool _firebaseReady;
         bool _dataLoadAttempted;
@@ -365,141 +401,131 @@ namespace Chess.Core
 
         async Task LoadAndBroadcastAsync(string uid, string email = "")
         {
-            var data = await LoadPlayerDataAsync(uid);
-            if (data == null) data = new FirestorePlayerData();
+            // 1) 서버에 플레이어 초기화 요청 (신규: 시작 재화·유닛 지급 / 기존: 빠진 필드 보충). 여러 번 불러도 안전.
+            var init = await ServerApi.Call("initPlayer");
+            if (!init.ok) Debug.LogError($"[Firebase] 플레이어 초기화 실패: {init.error}");
 
-            // 이메일 값이 있으면 캐시에 반영 (Apple 첫 로그인 시 Firestore에 저장)
-            if (!string.IsNullOrEmpty(email) && string.IsNullOrEmpty(data.email))
-                data.email = email;
+            // 2) 화면 표시용 경제 수치
+            await EconomyConfig.LoadAsync();
 
-            CachedData         = data;
-            _dataLoadAttempted = true;
-            OnDataReady?.Invoke(data);
+            // 3) 유저 문서 실시간 구독 — 이후 서버가 바꾸는 모든 값이 자동 반영됨
+            _pendingEmail = email;
+            StartUserListener(uid);
         }
 
-        public async Task<FirestorePlayerData> LoadPlayerDataAsync(string uid = null)
+        string _pendingEmail = "";
+
+        void StartUserListener(string uid)
         {
-            uid = uid ?? UID;
-            if (string.IsNullOrEmpty(uid)) return null;
-
-            try
+            _userListener?.Stop();
+            _userListener = _db.Collection("users").Document(uid).Listen(snapshot =>
             {
-                var snapshot = await _db.Collection("users").Document(uid).GetSnapshotAsync();
-                if (!snapshot.Exists)
+                FirestorePlayerData data = snapshot.Exists ? Parse(snapshot.ToDictionary()) : new FirestorePlayerData();
+
+                // Apple 첫 로그인 등 이메일이 서버에 없으면 저장 (클라이언트 쓰기 허용 필드)
+                if (!string.IsNullOrEmpty(_pendingEmail) && string.IsNullOrEmpty(data.email))
                 {
-                    Debug.Log("[Firestore] 신규 유저 — 로컬 데이터 사용");
-                    return null;
+                    data.email = _pendingEmail;
+                    UpdateClientFields(new Dictionary<string, object> { { "email", _pendingEmail } });
                 }
+                _pendingEmail = "";
 
-                var data = new FirestorePlayerData();
-                var dict = snapshot.ToDictionary();
-
-                if (dict.TryGetValue("currency",           out var cur)) { data.currency = Convert.ToInt32(cur); data.hasCurrency = true; }
-                if (dict.TryGetValue("gems",               out var gm))   data.gems               = Convert.ToInt32(gm);
-                if (dict.TryGetValue("rankPoints",         out var rp))   data.rankPoints         = Convert.ToInt32(rp);
-                if (dict.TryGetValue("lastDailyBonus",     out var ldb))  data.lastDailyBonus     = ldb?.ToString() ?? "";
-                if (dict.TryGetValue("dailyMissionDate",   out var dmd))  data.dailyMissionDate   = dmd?.ToString() ?? "";
-                if (dict.TryGetValue("dailyMissionWins",   out var dmw))  data.dailyMissionWins   = Convert.ToInt32(dmw);
-                if (dict.TryGetValue("dailyMissionClaimed",out var dmc))  data.dailyMissionClaimed = Convert.ToBoolean(dmc);
-                if (dict.TryGetValue("email",              out var em))   data.email               = em?.ToString() ?? "";
-
-                if (dict.TryGetValue("ownedUnits", out var rawUnits) && rawUnits is List<object> unitList)
+                CachedData = data;
+                if (!_dataLoadAttempted)
                 {
-                    foreach (var item in unitList)
+                    _dataLoadAttempted = true;
+                    Debug.Log($"[Firestore] 로드 완료: {data.ownedUnits.Count}개 유닛, {data.currency} 골드, {data.gems} 젬, {data.rankPoints}pt");
+                    OnDataReady?.Invoke(data);
+                }
+                OnDataChanged?.Invoke(data);
+            });
+        }
+
+        static FirestorePlayerData Parse(Dictionary<string, object> dict)
+        {
+            var data = new FirestorePlayerData
+            {
+                currency         = GetInt(dict, "currency"),
+                gems             = GetInt(dict, "gems"),
+                rankPoints       = GetInt(dict, "rankPoints"),
+                rankStreak       = GetInt(dict, "rankStreak"),
+                rankBestDivision = GetInt(dict, "rankBestDivision"),
+                pity             = GetInt(dict, "pity"),
+                email            = dict.TryGetValue("email", out var em) ? em?.ToString() ?? "" : "",
+                daily            = ParsePeriod(dict, "daily"),
+                weekly           = ParsePeriod(dict, "weekly"),
+            };
+
+            if (dict.TryGetValue("attendance", out var at) && at is Dictionary<string, object> atd)
+                data.attendanceDays = GetInt(atd, "totalDays");
+
+            if (dict.TryGetValue("stats", out var st) && st is Dictionary<string, object> std)
+                foreach (var kv in std) data.stats[kv.Key] = Convert.ToInt32(kv.Value);
+
+            data.achievementsClaimed = GetStringList(dict, "achievementsClaimed");
+
+            if (dict.TryGetValue("ownedUnits", out var rawUnits) && rawUnits is List<object> unitList)
+            {
+                foreach (var item in unitList)
+                {
+                    if (item is Dictionary<string, object> u)
                     {
-                        if (item is Dictionary<string, object> u)
+                        data.ownedUnits.Add(new OwnedUnitEntry
                         {
-                            data.ownedUnits.Add(new OwnedUnitEntry
-                            {
-                                instanceId   = u.TryGetValue("instanceId",   out var id)  ? id?.ToString()      : Guid.NewGuid().ToString(),
-                                unitName     = u.TryGetValue("unitName",     out var nm)  ? nm?.ToString()      : "",
-                                enhanceLevel = u.TryGetValue("enhanceLevel", out var el)  ? Convert.ToInt32(el) : 0,
-                            });
-                        }
+                            instanceId   = u.TryGetValue("instanceId", out var id) ? id?.ToString() : Guid.NewGuid().ToString(),
+                            unitName     = u.TryGetValue("unitName",   out var nm) ? nm?.ToString() : "",
+                            enhanceLevel = GetInt(u, "enhanceLevel"),
+                        });
                     }
                 }
-
-                Debug.Log($"[Firestore] 로드 완료: {data.ownedUnits.Count}개 유닛, {data.currency} 골드, {data.rankPoints}pt");
-                return data;
             }
-            catch (Exception e)
-            {
-                Debug.LogError($"[Firestore] 로드 실패: {e.Message}");
-                return null;
-            }
+            return data;
         }
 
-        // ─── 데이터 저장 ───────────────────────────────────────────
-
-        public void SavePlayerData(FirestorePlayerData data)
+        static PeriodState ParsePeriod(Dictionary<string, object> dict, string key)
         {
-            if (!IsLoggedIn || data == null) return;
-            _ = SavePlayerDataAsync(data);
+            var p = new PeriodState();
+            if (!dict.TryGetValue(key, out var raw) || !(raw is Dictionary<string, object> d)) return p;
+            p.key          = d.TryGetValue("key", out var k) ? k?.ToString() ?? "" : "";
+            p.games        = GetInt(d, "games");
+            p.wins         = GetInt(d, "wins");
+            p.completeDays = GetInt(d, "completeDays");
+            p.rankedGames  = GetInt(d, "rankedGames");
+            p.attended     = d.TryGetValue("attended", out var a) && a is bool b && b;
+            p.claimed      = GetStringList(d, "claimed");
+            return p;
         }
 
-        async Task SavePlayerDataAsync(FirestorePlayerData data)
+        static int GetInt(Dictionary<string, object> d, string key)
+            => d.TryGetValue(key, out var v) && v != null ? Convert.ToInt32(v) : 0;
+
+        static List<string> GetStringList(Dictionary<string, object> d, string key)
         {
-            string uid = UID;
-            if (string.IsNullOrEmpty(uid)) return;
-
-            try
-            {
-                var unitList = new List<Dictionary<string, object>>();
-                foreach (var u in data.ownedUnits)
-                {
-                    unitList.Add(new Dictionary<string, object>
-                    {
-                        { "instanceId",   u.instanceId },
-                        { "unitName",     u.unitName },
-                        { "enhanceLevel", u.enhanceLevel },
-                    });
-                }
-
-                var dict = new Dictionary<string, object>
-                {
-                    { "ownedUnits",          unitList },
-                    { "gems",                data.gems },
-                    // TODO Phase 2: currency를 Cloud Function 전용으로 이관하면 이 줄 제거 + firestore.rules 재잠금
-                    { "currency",            data.currency },
-                    { "lastDailyBonus",      data.lastDailyBonus ?? "" },
-                    { "dailyMissionDate",    data.dailyMissionDate ?? "" },
-                    { "dailyMissionWins",    data.dailyMissionWins },
-                    { "dailyMissionClaimed", data.dailyMissionClaimed },
-                    // rankPoints 는 Cloud Function만 수정
-                };
-
-                // 이메일이 있을 때만 저장 (Apple 첫 로그인 시만 값 존재)
-                if (!string.IsNullOrEmpty(data.email))
-                    dict["email"] = data.email;
-
-                // MergeAll: 보낸 필드만 갱신. 통째 교체(SetAsync 단독) 시 rankPoints가 삭제로 간주되어 규칙에 막힘
-                await _db.Collection("users").Document(uid).SetAsync(dict, SetOptions.MergeAll);
-                Debug.Log("[Firestore] 저장 완료");
-            }
-            catch (Exception e)
-            {
-                Debug.LogError($"[Firestore] 저장 실패: {e.Message}");
-            }
+            var list = new List<string>();
+            if (d.TryGetValue(key, out var v) && v is List<object> raw)
+                foreach (var x in raw) if (x != null) list.Add(x.ToString());
+            return list;
         }
 
-        public void UpdateFields(Dictionary<string, object> fields)
+        // ─── 클라이언트 쓰기 (표시용 필드만 — firestore.rules 허용 목록: email / nickname / settings) ───
+
+        public void UpdateClientFields(Dictionary<string, object> fields)
         {
-            if (!IsLoggedIn) return;
-            _ = UpdateFieldsAsync(fields);
+            if (!IsLoggedIn || !IsServerAvailable) return;
+            _ = UpdateClientFieldsAsync(fields);
         }
 
-        async Task UpdateFieldsAsync(Dictionary<string, object> fields)
+        async Task UpdateClientFieldsAsync(Dictionary<string, object> fields)
         {
             string uid = UID;
             if (string.IsNullOrEmpty(uid)) return;
             try
             {
-                // UpdateAsync는 문서가 없으면 실패 → MergeAll로 없으면 생성, 있으면 해당 필드만 갱신
-                await _db.Collection("users").Document(uid).SetAsync(fields, SetOptions.MergeAll);
+                await _db.Collection("users").Document(uid).UpdateAsync(fields);
             }
             catch (Exception e)
             {
-                Debug.LogWarning($"[Firestore] UpdateFields 실패: {e.Message}");
+                Debug.LogWarning($"[Firestore] UpdateClientFields 실패: {e.Message}");
             }
         }
 
@@ -507,19 +533,20 @@ namespace Chess.Core
 
         public async Task SubmitGameLogAsync(string gameId, Dictionary<string, object> logData)
         {
-            if (!IsLoggedIn || string.IsNullOrEmpty(gameId)) return;
+            if (!IsLoggedIn || !IsServerAvailable || string.IsNullOrEmpty(gameId)) return;
 
             logData["timestamp"]   = FieldValue.ServerTimestamp;
             logData["submittedBy"] = UID;
 
             try
             {
-                await _db.Collection("gameLogs").Document(gameId).SetAsync(logData, SetOptions.MergeAll);
+                // 양쪽이 모두 제출하므로 먼저 도착한 쪽만 생성됨. 이미 있으면 규칙상 거부 → 정상.
+                await _db.Collection("gameLogs").Document(gameId).SetAsync(logData);
                 Debug.Log($"[Firestore] 게임 로그 제출 완료: {gameId}");
             }
             catch (Exception e)
             {
-                Debug.LogError($"[Firestore] 게임 로그 제출 실패: {e.Message}");
+                Debug.Log($"[Firestore] 게임 로그 제출 생략 (상대가 먼저 제출했거나 실패): {e.Message}");
             }
         }
 
@@ -543,6 +570,15 @@ namespace Chess.Core
                 OnDataReady += callback;
         }
 
+        /// <summary>서버 데이터 변경 구독. 이미 데이터가 있으면 즉시 1회 콜백.</summary>
+        public void SubscribeDataChanged(Action<FirestorePlayerData> callback)
+        {
+            OnDataChanged += callback;
+            if (CachedData != null) callback(CachedData);
+        }
+
+        public void UnsubscribeDataChanged(Action<FirestorePlayerData> callback) => OnDataChanged -= callback;
+
         // ─── 유틸 ─────────────────────────────────────────────────
 
         static void SaveUID(string uid)
@@ -556,6 +592,8 @@ namespace Chess.Core
         /// <summary>현재 세션 로그아웃. 로컬 캐시도 초기화.</summary>
         public void SignOut()
         {
+            _userListener?.Stop();
+            _userListener = null;
             _auth?.SignOut();
             _cloneTestUID      = null;
             CachedData         = null;

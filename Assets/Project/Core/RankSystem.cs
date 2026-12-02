@@ -1,17 +1,17 @@
 using UnityEngine;
-using System.Collections.Generic;
 
 namespace Chess.Core
 {
+    /// <summary>
+    /// 랭크 표시용. 점수는 서버(대전 결과 처리 함수)만 바꾸고, 여기는 서버 값을 받아 등급 이름/진행도를 계산.
+    /// 점수 규칙(승점·패점·연승 보너스)은 EconomyConfig 참고.
+    /// </summary>
     public static class RankSystem
     {
-        const int WIN_POINTS  = 15;
-        const int LOSS_POINTS = 8;
-
         // 서버에서 받은 값 캐시. -1이면 아직 서버 동기화 전.
         static int _serverPoints = -1;
 
-        /// <summary>서버 로드 완료 시 호출. 이후 GetPoints()가 서버 값 반환.</summary>
+        /// <summary>서버 값 반영 (리스너/서버 응답에서 호출)</summary>
         public static void SetFromServer(int pts)
         {
             _serverPoints = pts;
@@ -25,24 +25,11 @@ namespace Chess.Core
             return PlayerPrefs.GetInt("rank_points", 0);
         }
 
-        public static void AddWin()  => SetPoints(GetPoints() + WIN_POINTS);
-        public static void AddLoss() => SetPoints(Mathf.Max(0, GetPoints() - LOSS_POINTS));
+        /// <summary>현재 연승 수 (서버 값)</summary>
+        public static int GetStreak() => FirebaseManager.Instance?.CachedData?.rankStreak ?? 0;
 
-        static void SetPoints(int pts)
-        {
-            _serverPoints = pts;
-            PlayerPrefs.SetInt("rank_points", pts);
-            PlayerPrefs.Save();
-            SyncToFirestore(pts);
-        }
-
-        static void SyncToFirestore(int pts)
-        {
-            FirebaseManager.Instance?.UpdateFields(new Dictionary<string, object>
-            {
-                { "rankPoints", pts }
-            });
-        }
+        /// <summary>이번 판 결과 예상 점수 변화 (표시용)</summary>
+        public static int PredictDelta(bool win) => EconomyConfig.PredictRankDelta(win, GetPoints(), GetStreak());
 
         public static string GetRankName()
         {
