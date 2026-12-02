@@ -47,9 +47,20 @@ namespace Chess.Presentation
 
             if (popupRoot != null) popupRoot.SetActive(true);
 
+            int otherSlot = activeSlotIndex == 0 ? 1 : 0;
+
             foreach (var skill in availableSkills)
             {
                 if (skill == null) continue;
+
+                // 다른 슬롯에 이미 배정된 스킬이고 덱에 1개뿐이면 목록에서 숨김
+                if (slotSkills[otherSlot] == skill)
+                {
+                    int count = 0;
+                    foreach (var s in availableSkills) if (s == skill) count++;
+                    if (count < 2) continue;
+                }
+
                 SkillDefinition captured = skill;
                 GameObject item = Instantiate(skillItemPrefab, skillListContent);
                 spawnedItems.Add(item);

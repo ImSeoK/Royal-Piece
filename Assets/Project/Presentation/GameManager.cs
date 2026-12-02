@@ -857,7 +857,7 @@ namespace Chess.Presentation
                         continue;
                     }
 
-                    if (trigger == SkillTrigger.OnAttack &&
+                    if ((trigger == SkillTrigger.OnAttack || trigger == SkillTrigger.OnTurnStart) &&
                         (skill.targetType == SkillTargetType.SingleEnemy || skill.targetType == SkillTargetType.SingleAlly))
                     {
                         yield return StartCoroutine(WaitForPassiveSkillTarget(skill, unit));
@@ -921,6 +921,16 @@ namespace Chess.Presentation
             var attackTargets = AttackResolver.GetAttackTargets(caster, board);
             pendingPassiveValidMoves = attackTargets.Select(u => u.position).ToList();
 
+            // 클렌즈 스킬: 디버프가 걸린 아군만 유효 타겟 (없으면 자동 스킵)
+            if (skill.effectType == SkillEffectType.ClearTargetBuffs)
+            {
+                pendingPassiveValidMoves = pendingPassiveValidMoves
+                    .Where(pos => board.TryGetUnit(pos, out var u) && u.IsAlive
+                               && u.ownerID == caster.ownerID
+                               && u.activeBuffs.Any(b => b.amount < 0 || b.statType == StatType.MovementLock))
+                    .ToList();
+            }
+
             passiveSkillSelectedTarget = null;
             passiveTargetConfirmed = false;
 
@@ -953,8 +963,16 @@ namespace Chess.Presentation
                 if (validTargets.Count > 0)
                 {
                     var target = validTargets[UnityEngine.Random.Range(0, validTargets.Count)];
+                    var hpBeforeAI = new Dictionary<int, int>();
+                    foreach (var u in board.GetAllUnits()) hpBeforeAI[u.id] = u.currentHP;
                     SkillExecutor.ExecuteActiveSingle(skill, target, board);
                     _moveLogs.Add(new MoveLog { turn = _turnCount++, playerID = caster.ownerID, eventType = "passive_target", skillName = skill.skillName, targetUnitId = target.id });
+                    if (unitViews.ContainsKey(target.id))
+                    {
+                        int delta = hpBeforeAI.ContainsKey(target.id) ? hpBeforeAI[target.id] - target.currentHP : 0;
+                        if (delta != 0) combatAnimator.SpawnDamagePopup(Mathf.Abs(delta), unitViews[target.id].transform.position);
+                        else combatAnimator.SpawnBuffPopup(skill, unitViews[target.id].transform.position);
+                    }
                     if (skill.castEffectPrefab != null && unitViews.ContainsKey(caster.id))
                         StartCoroutine(combatAnimator.PlaySkillEffect(skill.castEffectPrefab, unitViews[caster.id].transform.position));
                     if (skill.hitEffectPrefab != null && unitViews.ContainsKey(target.id))
@@ -976,8 +994,16 @@ namespace Chess.Presentation
 
                 if (passiveSkillSelectedTarget != null)
                 {
+                    var hpBeforeOnline = new Dictionary<int, int>();
+                    foreach (var u in board.GetAllUnits()) hpBeforeOnline[u.id] = u.currentHP;
                     SkillExecutor.ExecuteActiveSingle(skill, passiveSkillSelectedTarget, board);
                     _moveLogs.Add(new MoveLog { turn = _turnCount++, playerID = caster.ownerID, eventType = "passive_target", skillName = skill.skillName, targetUnitId = passiveSkillSelectedTarget.id });
+                    if (unitViews.ContainsKey(passiveSkillSelectedTarget.id))
+                    {
+                        int delta = hpBeforeOnline.ContainsKey(passiveSkillSelectedTarget.id) ? hpBeforeOnline[passiveSkillSelectedTarget.id] - passiveSkillSelectedTarget.currentHP : 0;
+                        if (delta != 0) combatAnimator.SpawnDamagePopup(Mathf.Abs(delta), unitViews[passiveSkillSelectedTarget.id].transform.position);
+                        else combatAnimator.SpawnBuffPopup(skill, unitViews[passiveSkillSelectedTarget.id].transform.position);
+                    }
                     if (skill.castEffectPrefab != null && unitViews.ContainsKey(caster.id))
                         StartCoroutine(combatAnimator.PlaySkillEffect(skill.castEffectPrefab, unitViews[caster.id].transform.position));
                     if (skill.hitEffectPrefab != null && unitViews.ContainsKey(passiveSkillSelectedTarget.id))
@@ -1002,8 +1028,16 @@ namespace Chess.Presentation
                 if (_isOnlineMode)
                     NetworkGameBridge.Instance?.RPC_SendPassiveTarget(_localPlayerID, passiveSkillSelectedTarget.id);
 
+                var hpBeforeLocal = new Dictionary<int, int>();
+                foreach (var u in board.GetAllUnits()) hpBeforeLocal[u.id] = u.currentHP;
                 SkillExecutor.ExecuteActiveSingle(skill, passiveSkillSelectedTarget, board);
                 _moveLogs.Add(new MoveLog { turn = _turnCount++, playerID = caster.ownerID, eventType = "passive_target", skillName = skill.skillName, targetUnitId = passiveSkillSelectedTarget.id });
+                if (unitViews.ContainsKey(passiveSkillSelectedTarget.id))
+                {
+                    int delta = hpBeforeLocal.ContainsKey(passiveSkillSelectedTarget.id) ? hpBeforeLocal[passiveSkillSelectedTarget.id] - passiveSkillSelectedTarget.currentHP : 0;
+                    if (delta != 0) combatAnimator.SpawnDamagePopup(Mathf.Abs(delta), unitViews[passiveSkillSelectedTarget.id].transform.position);
+                    else combatAnimator.SpawnBuffPopup(skill, unitViews[passiveSkillSelectedTarget.id].transform.position);
+                }
                 if (skill.castEffectPrefab != null && unitViews.ContainsKey(caster.id))
                     StartCoroutine(combatAnimator.PlaySkillEffect(skill.castEffectPrefab, unitViews[caster.id].transform.position));
                 if (skill.hitEffectPrefab != null && unitViews.ContainsKey(passiveSkillSelectedTarget.id))

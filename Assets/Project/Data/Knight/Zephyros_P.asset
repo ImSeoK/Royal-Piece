@@ -35,7 +35,7 @@ MonoBehaviour:
   secondaryEffectType: 0
   secondaryPower: 0
   secondaryBuffStatType: 1
-  secondaryBuffDuration: 1
+  secondaryBuffDuration: 2
   castEffectPrefab: {fileID: 0}
   hitEffectPrefab: {fileID: 3610639634387760082, guid: e7209c4694d13f14da4cb278a265ca57, type: 3}
   castAnimation: {fileID: 7400000, guid: 43802425896c7d740b1938f67a1478e5, type: 2}

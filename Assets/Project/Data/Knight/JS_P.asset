@@ -19,10 +19,10 @@ MonoBehaviour:
   skillType: 1
   trigger: 2
   targetType: 0
-  effectType: 3
+  effectType: 2
   power: 3
   buffStatType: 4
-  buffDuration: 1
+  buffDuration: 2
   auraRange: 0
   hpConditionMin: 0
   hpConditionMax: 100
@@ -35,7 +35,7 @@ MonoBehaviour:
   secondaryEffectType: 0
   secondaryPower: 0
   secondaryBuffStatType: 1
-  secondaryBuffDuration: 1
+  secondaryBuffDuration: 2
   castEffectPrefab: {fileID: 0}
   hitEffectPrefab: {fileID: 3610639634387760082, guid: 6251b75af812b1643a75929880e367b7, type: 3}
   castAnimation: {fileID: 7400000, guid: 43802425896c7d740b1938f67a1478e5, type: 2}

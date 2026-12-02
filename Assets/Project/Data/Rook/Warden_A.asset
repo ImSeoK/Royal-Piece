@@ -21,7 +21,7 @@ MonoBehaviour:
   effectType: 5
   power: 0
   buffStatType: 5
-  buffDuration: 1
+  buffDuration: 2
   auraRange: 0
   hpConditionMin: 0
   hpConditionMax: 100

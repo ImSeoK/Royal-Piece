@@ -17,12 +17,12 @@ MonoBehaviour:
     \uB514\uBC84\uD504\uB97C 1\uAC1C \uC81C\uAC70\uD569\uB2C8\uB2E4."
   icon: {fileID: -3853943548457711392, guid: 12fedfe60bcf2174d9275dbb28008d43, type: 3}
   skillType: 1
-  trigger: 8
+  trigger: 7
   targetType: 2
   effectType: 11
   power: 0
   buffStatType: 0
-  buffDuration: 1
+  buffDuration: 2
   auraRange: 3
   hpConditionMin: 0
   hpConditionMax: 100
@@ -35,7 +35,7 @@ MonoBehaviour:
   secondaryEffectType: 0
   secondaryPower: 0
   secondaryBuffStatType: 1
-  secondaryBuffDuration: 1
+  secondaryBuffDuration: 2
   castEffectPrefab: {fileID: 0}
   hitEffectPrefab: {fileID: 3610639634387760082, guid: d3b652e599b4dde4e8a8832fcb9564b9, type: 3}
   castAnimation: {fileID: 7400000, guid: 43802425896c7d740b1938f67a1478e5, type: 2}
