@@ -82,3 +82,6 @@ crashlytics-build.properties
 /[Aa]ssets/Plugins/iOS.meta
 /[Aa]ssets/Plugins/tvOS/
 /[Aa]ssets/Plugins/tvOS.meta
+
+# Firebase emulator logs
+*-debug.log
