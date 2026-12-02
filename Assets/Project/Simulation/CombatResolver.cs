@@ -13,18 +13,18 @@ namespace Chess.Simulation
 
     public static class CombatResolver
     {
-        // ÀÌµ¿ ÈÄ ÀüÅõ ÆäÀÌÁî
+        // ì´ë™ í›„ ì „íˆ¬ í˜ì´ì¦ˆ
         public static CombatResult ResolveCombatPhase(UnitState movedUnit, BoardState board)
         {
             var result = new CombatResult();
 
-            // 1´Ü°è: ÀüÅõ Âü°¡ÀÚ ¼öÁı
+            // 1ë‹¨ê³„: ì „íˆ¬ ì°¸ê°€ì ìˆ˜ì§‘
             var combatants = new List<UnitState>();
 
-            // ÀÌµ¿ÇÑ À¯´Ö Ãß°¡
+            // ì´ë™í•œ ìœ ë‹› ì¶”ê°€
             combatants.Add(movedUnit);
 
-            // ÀÌµ¿ÇÑ À¯´ÖÀ» °ø°İÇÒ ¼ö ÀÖ´Â Àûµé Ã£±â
+            // ì´ë™í•œ ìœ ë‹›ì„ ê³µê²©í•  ìˆ˜ ìˆëŠ” ì ë“¤ ì°¾ê¸°
             var allEnemies = board.GetAllUnits()
                 .Where(u => u.ownerID != movedUnit.ownerID && u.IsAlive);
 
@@ -37,7 +37,7 @@ namespace Chess.Simulation
                 }
             }
 
-            // ÀÌµ¿ÇÑ À¯´ÖÀÌ °ø°İÇÒ ¼ö ÀÖ´Â Àûµéµµ Ãß°¡
+            // ì´ë™í•œ ìœ ë‹›ì´ ê³µê²©í•  ìˆ˜ ìˆëŠ” ì ë“¤ë„ ì¶”ê°€
             var myTargets = AttackResolver.GetAttackTargets(movedUnit, board);
             foreach (var target in myTargets)
             {
@@ -47,48 +47,48 @@ namespace Chess.Simulation
                 }
             }
 
-            // 2´Ü°è: ¼Óµµ ¼øÀ¸·Î Á¤·Ä
+            // 2ë‹¨ê³„: ì†ë„ ìˆœìœ¼ë¡œ ì •ë ¬
             var sortedCombatants = combatants
                 .OrderByDescending(u => u.definition.speed)
-                .ThenBy(u => Random.value) // µ¿ÀÏ ¼Óµµ¸é ·£´ı
+                .ThenBy(u => Random.value) // ë™ì¼ ì†ë„ë©´ ëœë¤
                 .ToList();
 
-            Debug.Log($"[ÀüÅõ] Âü°¡ÀÚ: {combatants.Count}¸í");
+            Debug.Log($"[ì „íˆ¬] ì°¸ê°€ì: {combatants.Count}ëª…");
 
-            // 3´Ü°è: ¼øÂ÷ÀûÀ¸·Î °ø°İ Ã³¸®
+            // 3ë‹¨ê³„: ìˆœì°¨ì ìœ¼ë¡œ ê³µê²© ì²˜ë¦¬
             foreach (var attacker in sortedCombatants)
             {
-                // ÀÌ¹Ì Á×¾úÀ¸¸é ½ºÅµ
+                // ì´ë¯¸ ì£½ì—ˆìœ¼ë©´ ìŠ¤í‚µ
                 if (!attacker.IsAlive)
                 {
-                    Debug.Log($"[ÀüÅõ] {attacker.definition.unitName}´Â ÀÌ¹Ì »ç¸ÁÇÏ¿© °ø°İ ºÒ°¡");
+                    Debug.Log($"[ì „íˆ¬] {attacker.definition.unitName}ëŠ” ì´ë¯¸ ì‚¬ë§í•˜ì—¬ ê³µê²© ë¶ˆê°€");
                     continue;
                 }
 
-                // °ø°İ ´ë»ó Ã£±â
+                // ê³µê²© ëŒ€ìƒ ì°¾ê¸°
                 var targets = AttackResolver.GetAttackTargets(attacker, board);
 
-                Debug.Log($"[ÀüÅõ] {attacker.definition.unitName}(¼Óµµ:{attacker.definition.speed}) °ø°İ ´ë»ó: {targets.Count}¸í");
+                Debug.Log($"[ì „íˆ¬] {attacker.definition.unitName}(ì†ë„:{attacker.definition.speed}) ê³µê²© ëŒ€ìƒ: {targets.Count}ëª…");
 
-                // ¸ğµç »çÁ¤°Å¸® ³» Àû °ø°İ ¡ç ¼öÁ¤!
+                // ëª¨ë“  ì‚¬ì •ê±°ë¦¬ ë‚´ ì  ê³µê²© â† ìˆ˜ì •!
                 foreach (var target in targets)
                 {
-                    // ÀÌ¹Ì Á×Àº ÀûÀº ½ºÅµ
+                    // ì´ë¯¸ ì£½ì€ ì ì€ ìŠ¤í‚µ
                     if (!target.IsAlive)
                         continue;
 
                     int damage = attacker.definition.attackPower;
                     target.TakeDamage(damage);
 
-                    Debug.Log($"[ÀüÅõ] {attacker.definition.unitName}ÀÌ(°¡) {target.definition.unitName}À»(¸¦) °ø°İ! ({damage} µ¥¹ÌÁö, ³²Àº HP: {target.currentHP})");
+                    Debug.Log($"[ì „íˆ¬] {attacker.definition.unitName}ì´(ê°€) {target.definition.unitName}ì„(ë¥¼) ê³µê²©! ({damage} ë°ë¯¸ì§€, ë‚¨ì€ HP: {target.currentHP})");
 
                     result.combatLog.Add((attacker, target, damage));
 
-                    // »ç¸Á Ã³¸®
+                    // ì‚¬ë§ ì²˜ë¦¬
                     if (!target.IsAlive)
                     {
                         result.deadUnits.Add(target);
-                        Debug.Log($"[ÀüÅõ] {target.definition.unitName} »ç¸Á!");
+                        Debug.Log($"[ì „íˆ¬] {target.definition.unitName} ì‚¬ë§!");
                     }
                 }
             }

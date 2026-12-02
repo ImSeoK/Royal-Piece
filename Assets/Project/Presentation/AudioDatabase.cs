@@ -10,7 +10,7 @@ namespace Chess.Presentation
 
         private Dictionary<string, AudioClipData> _lookup;
 
-        /// <summary>°ÔÀÓ ½ÃÀÛ ½Ã AudioManager¿¡¼­ ÇÑ ¹ø È£Ãâ</summary>
+        /// <summary>ê²Œì„ ì‹œì‘ ì‹œ AudioManagerì—ì„œ í•œ ë²ˆ í˜¸ì¶œ</summary>
         public void Initialize()
         {
             _lookup = new Dictionary<string, AudioClipData>(clips.Count);
@@ -18,20 +18,20 @@ namespace Chess.Presentation
             {
                 if (string.IsNullOrEmpty(data.id))
                 {
-                    Debug.LogWarning($"[AudioDatabase] id°¡ ºñ¾î ÀÖ´Â Ç×¸ñÀÌ ÀÖ½À´Ï´Ù: {data.name}");
+                    Debug.LogWarning($"[AudioDatabase] idê°€ ë¹„ì–´ ìˆëŠ” í•­ëª©ì´ ìˆìŠµë‹ˆë‹¤: {data.name}");
                     continue;
                 }
                 if (!_lookup.TryAdd(data.id, data))
-                    Debug.LogWarning($"[AudioDatabase] Áßº¹ id: {data.id}");
+                    Debug.LogWarning($"[AudioDatabase] ì¤‘ë³µ id: {data.id}");
             }
         }
 
-        /// <summary>id·Î Å¬¸³ µ¥ÀÌÅÍ Á¶È¸. ¾øÀ¸¸é null ¹İÈ¯</summary>
+        /// <summary>idë¡œ í´ë¦½ ë°ì´í„° ì¡°íšŒ. ì—†ìœ¼ë©´ null ë°˜í™˜</summary>
         public AudioClipData Get(string id)
         {
             if (_lookup == null)
             {
-                Debug.LogError("[AudioDatabase] Initialize()°¡ È£ÃâµÇÁö ¾Ê¾Ò½À´Ï´Ù.");
+                Debug.LogError("[AudioDatabase] Initialize()ê°€ í˜¸ì¶œë˜ì§€ ì•Šì•˜ìŠµë‹ˆë‹¤.");
                 return null;
             }
             _lookup.TryGetValue(id, out var result);

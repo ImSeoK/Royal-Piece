@@ -7,14 +7,14 @@ namespace Chess.Presentation
 {
     public class GachaResultCard : MonoBehaviour
     {
-        [Header("UI ¿ä¼Ò")]
+        [Header("UI ìš”ì†Œ")]
         public Image unitImage;
         public TextMeshProUGUI unitNameText;
         public TextMeshProUGUI rarityText;
         public Image cardBackground;
         public Image unitIconBG;
 
-        [Header("µî±Şº° ½ºÇÁ¶óÀÌÆ®")]
+        [Header("ë“±ê¸‰ë³„ ìŠ¤í”„ë¼ì´íŠ¸")]
         public Sprite bgCommon;
         public Sprite bgRare;
         public Sprite bgEpic;
@@ -29,24 +29,24 @@ namespace Chess.Presentation
         {
             if (unit == null) return;
 
-            // ¾ÆÀÌÄÜ
+            // ì•„ì´ì½˜
             if (unitImage != null && unit.icon != null)
             {
                 unitImage.sprite = unit.icon;
                 unitImage.color = Color.white;
             }
 
-            // ÀÌ¸§
+            // ì´ë¦„
             if (unitNameText != null) unitNameText.text = unit.unitName;
 
-            // µî±Ş ÅØ½ºÆ®
+            // ë“±ê¸‰ í…ìŠ¤íŠ¸
             if (rarityText != null)
             {
                 rarityText.text = GetRarityText(unit.rarity);
                 rarityText.color = GetRarityColor(unit.rarity);
             }
 
-            // Ä«µå ¹è°æ ½ºÇÁ¶óÀÌÆ®
+            // ì¹´ë“œ ë°°ê²½ ìŠ¤í”„ë¼ì´íŠ¸
             if (cardBackground != null)
             {
                 Sprite bg = GetBGSprite(unit.rarity);
@@ -54,7 +54,7 @@ namespace Chess.Presentation
                 else cardBackground.color = GetRarityBackgroundColor(unit.rarity);
             }
 
-            // ¾ÆÀÌÄÜ BG ½ºÇÁ¶óÀÌÆ®
+            // ì•„ì´ì½˜ BG ìŠ¤í”„ë¼ì´íŠ¸
             if (unitIconBG != null)
             {
                 Sprite ibg = GetIconBGSprite(unit.rarity);
@@ -88,10 +88,10 @@ namespace Chess.Presentation
         {
             switch (r)
             {
-                case UnitRarity.Common: return "Ä¿¸Õ";
-                case UnitRarity.Rare: return "·¹¾î";
-                case UnitRarity.Epic: return "¿¡ÇÈ";
-                case UnitRarity.Legendary: return "·¹Àü´õ¸®";
+                case UnitRarity.Common: return "ì»¤ë¨¼";
+                case UnitRarity.Rare: return "ë ˆì–´";
+                case UnitRarity.Epic: return "ì—í”½";
+                case UnitRarity.Legendary: return "ë ˆì „ë”ë¦¬";
                 default: return "";
             }
         }

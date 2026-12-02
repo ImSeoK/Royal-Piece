@@ -9,14 +9,14 @@ namespace Chess.Core
         public string playerName;
         public bool isAI;
 
-        // Phase 1: ÀüÀû
+        // Phase 1: ì „ì 
         public int wins;
         public int losses;
 
-        // Phase 2: ³ªÁß¿¡ Ãß°¡
+        // Phase 2: ë‚˜ì¤‘ì— ì¶”ê°€
         // public Sprite profileImage;
         // public string tier;
-        // public Dictionary<string, UnitStats> unitUsageStats;  // À¯´Öº° Åë°è
+        // public Dictionary<string, UnitStats> unitUsageStats;  // ìœ ë‹›ë³„ í†µê³„
 
         public PlayerData(int id, string name, bool ai = false, int wins = 0, int losses = 0)
         {
@@ -33,14 +33,14 @@ namespace Chess.Core
                 return "AI";
 
             if (string.IsNullOrEmpty(playerName))
-                return $"ÇÃ·¹ÀÌ¾î {playerID}";
+                return $"í”Œë ˆì´ì–´ {playerID}";
 
             return playerName;
         }
 
         public string GetRecord()
         {
-            return $"{wins}½Â {losses}ÆĞ";
+            return $"{wins}ìŠ¹ {losses}íŒ¨";
         }
 
         public float GetWinRate()

@@ -13,13 +13,13 @@ namespace Chess.Presentation
         {
             if (playerData == null) return;
 
-            // ¿Ã∏ß
+            // Ïù¥Î¶Ñ
             if (playerNameText != null)
             {
                 playerNameText.text = playerData.GetDisplayName();
             }
 
-            // ¿¸¿˚
+            // Ï†ÑÏ†Å
             if (recordText != null)
             {
                 recordText.text = playerData.GetRecord();

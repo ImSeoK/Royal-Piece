@@ -18,7 +18,7 @@ namespace Chess.Core
         public string kingName;
         public string pawnName;
 
-        // ¼±ÅÃµÈ ¾×Æ¼ºê ½ºÅ³ (ÃÖ´ë 2°³, ½ºÅ³ ÀÌ¸§À¸·Î ÀúÀå)
+        // ì„ íƒëœ ì•¡í‹°ë¸Œ ìŠ¤í‚¬ (ìµœëŒ€ 2ê°œ, ìŠ¤í‚¬ ì´ë¦„ìœ¼ë¡œ ì €ì¥)
         public List<string> selectedSkillNames = new List<string>();
     }
 }

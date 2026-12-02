@@ -7,33 +7,33 @@ namespace Chess.Core
     {
         public static GachaSystem Instance { get; private set; }
 
-        [Header("��í Ǯ (�ڵ� ����)")]
+        [Header("가챠 풀 (자동 생성)")]
         public List<UnitDefinition> gachaPool = new List<UnitDefinition>();
 
-        [Header("�̱� ���")]
+        [Header("뽑기 비용")]
         public int singlePullCost = 100;
         public int tenPullCost = 900;
 
-        [Header("Ȯ�� ���� (�հ� 100)")]
+        [Header("확률 설정 (합계 100)")]
         [Range(0, 100)] public float commonRate = 60f;
         [Range(0, 100)] public float rareRate = 30f;
         [Range(0, 100)] public float epicRate = 8f;
         [Range(0, 100)] public float legendaryRate = 2f;
 
-        [Header("õ�� ����")]
-        public int pityCap = 100;   // �� ������ Legendary ����
+        [Header("천장 설정")]
+        public int pityCap = 100;   // 몇 연차에 Legendary 보장
 
-        // õ�� ī���� (���� ����)
+        // 천장 카운터 (저장 포함)
         private int pityCounter = 0;
         private const string PITY_KEY = "GachaPityCounter";
 
-        // �ܺο��� ���� õ�� ī���� �б�
+        // 외부에서 현재 천장 카운터 읽기
         public int PityCounter => pityCounter;
         public int PityRemaining => pityCap - pityCounter;
 
-        // ������������������������������������������������������������������������������
-        // Unity �����ֱ�
-        // ������������������������������������������������������������������������������
+        // ───────────────────────────────────────
+        // Unity 생명주기
+        // ───────────────────────────────────────
 
         void Awake()
         {
@@ -49,9 +49,9 @@ namespace Chess.Core
             BuildGachaPool();
         }
 
-        // ������������������������������������������������������������������������������
-        // õ�� ����/�ε�
-        // ������������������������������������������������������������������������������
+        // ───────────────────────────────────────
+        // 천장 저장/로드
+        // ───────────────────────────────────────
 
         void SavePity()
         {
@@ -62,7 +62,7 @@ namespace Chess.Core
         void LoadPity()
         {
             pityCounter = PlayerPrefs.GetInt(PITY_KEY, 0);
-            Debug.Log($"[Gacha] õ�� ī���� �ε�: {pityCounter} / {pityCap}");
+            Debug.Log($"[Gacha] 천장 카운터 로드: {pityCounter} / {pityCap}");
         }
 
         void ResetPity()
@@ -71,15 +71,15 @@ namespace Chess.Core
             SavePity();
         }
 
-        // ������������������������������������������������������������������������������
-        // ��í Ǯ ����
-        // ������������������������������������������������������������������������������
+        // ───────────────────────────────────────
+        // 가챠 풀 생성
+        // ───────────────────────────────────────
 
         void BuildGachaPool()
         {
             if (PlayerInventory.Instance == null)
             {
-                Debug.LogError("[Gacha] PlayerInventory�� �����ϴ�!");
+                Debug.LogError("[Gacha] PlayerInventory가 없습니다!");
                 return;
             }
 
@@ -91,21 +91,21 @@ namespace Chess.Core
                     gachaPool.Add(unit);
             }
 
-            Debug.Log($"[Gacha] ��í Ǯ ���� �Ϸ�: {gachaPool.Count}�� ����");
+            Debug.Log($"[Gacha] 가챠 풀 생성 완료: {gachaPool.Count}개 유닛");
         }
 
-        // ������������������������������������������������������������������������������
-        // �̱� ����
-        // ������������������������������������������������������������������������������
+        // ───────────────────────────────────────
+        // 뽑기 로직
+        // ───────────────────────────────────────
 
         /// <summary>
-        /// ���� �̱� (õ�� ī���� ����)
+        /// 단일 뽑기 (천장 카운터 포함)
         /// </summary>
         public UnitDefinition PullSingle()
         {
             if (gachaPool.Count == 0)
             {
-                Debug.LogError("[Gacha] ��í Ǯ�� ����ֽ��ϴ�!");
+                Debug.LogError("[Gacha] 가챠 풀이 비어있습니다!");
                 return null;
             }
 
@@ -113,18 +113,18 @@ namespace Chess.Core
 
             UnitRarity rarity;
 
-            // õ�� ���� �� Legendary ���� ����
+            // 천장 도달 시 Legendary 강제 지급
             if (pityCounter >= pityCap)
             {
                 rarity = UnitRarity.Legendary;
-                Debug.Log($"[Gacha] õ�� ����! Legendary ���� ���� ({pityCounter}����)");
+                Debug.Log($"[Gacha] 천장 도달! Legendary 보장 지급 ({pityCounter}연차)");
                 ResetPity();
             }
             else
             {
                 rarity = RollRarity();
 
-                // Legendary ������ õ�� ����
+                // Legendary 나오면 천장 리셋
                 if (rarity == UnitRarity.Legendary)
                     ResetPity();
                 else
@@ -132,13 +132,13 @@ namespace Chess.Core
             }
 
             UnitDefinition result = GetRandomUnitByRarity(rarity);
-            Debug.Log($"[Gacha] ���� �̱� ���: {result?.unitName} ({rarity}) / õ��: {pityCounter}/{pityCap}");
+            Debug.Log($"[Gacha] 단일 뽑기 결과: {result?.unitName} ({rarity}) / 천장: {pityCounter}/{pityCap}");
 
             return result;
         }
 
         /// <summary>
-        /// 10���� �̱� (10��° Rare �̻� ����)
+        /// 10연차 뽑기 (10번째 Rare 이상 보장)
         /// </summary>
         public List<UnitDefinition> PullTen()
         {
@@ -180,13 +180,13 @@ namespace Chess.Core
                     results.Add(unit);
             }
 
-            Debug.Log($"[Gacha] 10���� �Ϸ�: {results.Count}�� ȹ�� / õ��: {pityCounter}/{pityCap}");
+            Debug.Log($"[Gacha] 10연차 완료: {results.Count}개 획득 / 천장: {pityCounter}/{pityCap}");
             return results;
         }
 
-        // ������������������������������������������������������������������������������
-        // Ȯ�� ���
-        // ������������������������������������������������������������������������������
+        // ───────────────────────────────────────
+        // 확률 계산
+        // ───────────────────────────────────────
 
         UnitRarity RollRarity()
         {
@@ -226,12 +226,12 @@ namespace Chess.Core
 
             if (pool.Count == 0)
             {
-                Debug.LogWarning($"[Gacha] {rarity} ��� ������ �����ϴ�! Common���� ��ü.");
+                Debug.LogWarning($"[Gacha] {rarity} 등급 유닛이 없습니다! Common으로 대체.");
                 pool = gachaPool.FindAll(u => u.rarity == UnitRarity.Common);
 
                 if (pool.Count == 0)
                 {
-                    Debug.LogError("[Gacha] ��í Ǯ�� ������ ����ֽ��ϴ�!");
+                    Debug.LogError("[Gacha] 가챠 풀이 완전히 비어있습니다!");
                     return null;
                 }
             }
@@ -252,9 +252,9 @@ namespace Chess.Core
             return pool[pool.Count - 1];
         }
 
-        // ������������������������������������������������������������������������������
-        // �ܺ� ȣ��� (��� ���� ����)
-        // ������������������������������������������������������������������������������
+        // ───────────────────────────────────────
+        // 외부 호출용 (골드 차감 포함)
+        // ───────────────────────────────────────
 
         public bool TryPullSingle(out UnitDefinition result)
         {

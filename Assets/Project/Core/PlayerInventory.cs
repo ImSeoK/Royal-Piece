@@ -15,14 +15,14 @@ namespace Chess.Core
     {
         public static PlayerInventory Instance { get; private set; }
 
-        [Header("���� ���� �ν��Ͻ�")]
+        [Header("보유 유닛 인스턴스")]
         public List<OwnedUnitInstance> ownedUnitInstances = new List<OwnedUnitInstance>();
 
-        [Header("���")]
+        [Header("골드")]
         public int currency = 1000;
         public int gems = 0;
 
-        [Header("��ü ���� �����ͺ��̽�")]
+        [Header("전체 유닛 데이터베이스")]
         public List<UnitDefinition> allUnitsDatabase = new List<UnitDefinition>();
 
         [Header("Debug")]
@@ -91,23 +91,23 @@ namespace Chess.Core
             if (unit == null) return;
             ownedUnitInstances.Add(new OwnedUnitInstance(unit.unitName));
             SaveInventory();
-            Debug.Log("[Inventory] " + unit.unitName + " ȹ��!");
+            Debug.Log("[Inventory] " + unit.unitName + " 획득!");
         }
 
         public bool TryEnhance(OwnedUnitInstance target)
         {
             if (target == null) return false;
-            if (target.enhanceLevel >= 10) { Debug.LogWarning("[Enhance] �ִ� ����!"); return false; }
+            if (target.enhanceLevel >= 10) { Debug.LogWarning("[Enhance] 최대 레벨!"); return false; }
 
             UnitDefinition def = GetDefinition(target.unitName);
             if (def == null) return false;
 
-            if (currency < def.enhanceGoldCost) { Debug.LogWarning("[Enhance] ��� ����!"); return false; }
+            if (currency < def.enhanceGoldCost) { Debug.LogWarning("[Enhance] 골드 부족!"); return false; }
 
             int materialCount = CountMaterials(target);
             if (materialCount < def.enhanceMaterialCount)
             {
-                Debug.LogWarning("[Enhance] ��� ����! �ʿ�: " + def.enhanceMaterialCount + ", ����: " + materialCount);
+                Debug.LogWarning("[Enhance] 재료 부족! 필요: " + def.enhanceMaterialCount + ", 보유: " + materialCount);
                 return false;
             }
 
@@ -115,7 +115,7 @@ namespace Chess.Core
             SpendCurrency(def.enhanceGoldCost);
             target.enhanceLevel++;
             SaveInventory();
-            Debug.Log("[Enhance] " + target.unitName + " +" + target.enhanceLevel + " ����!");
+            Debug.Log("[Enhance] " + target.unitName + " +" + target.enhanceLevel + " 성공!");
             return true;
         }
 
@@ -150,7 +150,7 @@ namespace Chess.Core
             ownedUnitInstances.Remove(target);
             AddCurrency(sellPrice);
             SaveInventory();
-            Debug.Log("[Sell] " + target.unitName + " �Ǹ� -> +" + sellPrice + " ���");
+            Debug.Log("[Sell] " + target.unitName + " 판매 -> +" + sellPrice + " 골드");
         }
 
         int GetSellPrice(UnitRarity rarity)
@@ -167,7 +167,7 @@ namespace Chess.Core
 
         public bool SpendCurrency(int amount)
         {
-            if (currency < amount) { Debug.LogWarning("[Inventory] ��� ����!"); return false; }
+            if (currency < amount) { Debug.LogWarning("[Inventory] 골드 부족!"); return false; }
             currency -= amount;
             SaveInventory();
             return true;
@@ -250,7 +250,7 @@ namespace Chess.Core
             currency = data.currency;
             gems     = data.gems;
             ownedUnitInstances = data.ownedUnits ?? new List<OwnedUnitInstance>();
-            Debug.Log("[Inventory] �ε� �Ϸ�: " + ownedUnitInstances.Count + "��, " + currency + " ���");
+            Debug.Log("[Inventory] 로드 완료: " + ownedUnitInstances.Count + "개, " + currency + " 골드");
         }
 
         void GiveStarterUnits()
@@ -294,7 +294,7 @@ namespace Chess.Core
         void AddStarterUnit(string unitName, int count)
         {
             UnitDefinition unit = GetDefinition(unitName);
-            if (unit == null) { Debug.LogWarning("[Inventory] " + unitName + " ����!"); return; }
+            if (unit == null) { Debug.LogWarning("[Inventory] " + unitName + " 없음!"); return; }
             for (int i = 0; i < count; i++)
                 ownedUnitInstances.Add(new OwnedUnitInstance(unitName));
         }

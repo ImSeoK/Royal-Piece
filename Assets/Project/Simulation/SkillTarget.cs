@@ -6,7 +6,7 @@ namespace Chess.Simulation
 {
     public abstract class SkillTarget
     {
-        // range ¼ıÀÚ ´ë½Å ÇØ´ç À¯´ÖÀÇ ÀÌµ¿ °¡´ÉÇÑ Ä­ ¸ñ·ÏÀ» ¹ŞÀ½
+        // range ìˆ«ì ëŒ€ì‹  í•´ë‹¹ ìœ ë‹›ì˜ ì´ë™ ê°€ëŠ¥í•œ ì¹¸ ëª©ë¡ì„ ë°›ìŒ
         public abstract List<UnitState> SelectTargets(UnitState caster, BoardState board, List<Vector2Int> validMoves);
     }
 }

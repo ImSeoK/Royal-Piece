@@ -8,17 +8,17 @@ namespace Chess.Presentation
 {
     public class TurnUI : MonoBehaviour
     {
-        [Header("≈œ πË¡ˆ")]
+        [Header("ÌÑ¥ Î∞∞ÏßÄ")]
         public Image turnBadge;
         public Image turnDot;
         public TextMeshProUGUI turnText;
 
-        [Header("≈∏¿Ã∏”")]
+        [Header("ÌÉÄÏù¥Î®∏")]
         public RectTransform timerBarFill;
         public TextMeshProUGUI timerText;
         public float turnDuration = 30f;
 
-        // ªˆªÛ
+        // ÏÉâÏÉÅ
         private readonly Color myColor = new Color(0.29f, 0.62f, 1.00f);   // #4A9EFF
         private readonly Color enemyColor = new Color(1.00f, 0.35f, 0.35f);   // #FF5A5A
         private readonly Color safeColor = new Color(0.24f, 0.86f, 0.52f);   // #3DDC84
@@ -35,7 +35,7 @@ namespace Chess.Presentation
 
             if (turnText != null)
             {
-                turnText.text = isMyTurn ? "≥ª ≈œ" : (playerData.isAI ? "AI ≈œ" : "ªÛ¥Î ≈œ");
+                turnText.text = isMyTurn ? "ÎÇ¥ ÌÑ¥" : (playerData.isAI ? "AI ÌÑ¥" : "ÏÉÅÎåÄ ÌÑ¥");
                 turnText.color = c;
             }
             if (turnBadge != null)
@@ -53,7 +53,7 @@ namespace Chess.Presentation
 
             if (turnText != null)
             {
-                turnText.text = isMyTurn ? "≥ª ≈œ" : (isAI ? "AI ≈œ" : "ªÛ¥Î ≈œ");
+                turnText.text = isMyTurn ? "ÎÇ¥ ÌÑ¥" : (isAI ? "AI ÌÑ¥" : "ÏÉÅÎåÄ ÌÑ¥");
                 turnText.color = c;
             }
             if (turnBadge != null)
@@ -81,7 +81,7 @@ namespace Chess.Presentation
                 float ratio = remaining / turnDuration;
                 int seconds = Mathf.CeilToInt(remaining);
 
-                // πŸ æ˜µ•¿Ã∆Æ
+                // Î∞î ÏóÖÎç∞Ïù¥Ìä∏
                 if (timerBarFill != null)
                 {
                     timerBarFill.anchorMin = new Vector2(0, 0);
@@ -90,7 +90,7 @@ namespace Chess.Presentation
                     timerBarFill.offsetMax = Vector2.zero;
                 }
 
-                // º˝¿⁄ + ªˆªÛ
+                // Ïà´Ïûê + ÏÉâÏÉÅ
                 Color barColor = ratio > 0.5f ? safeColor : ratio > 0.25f ? warnColor : dangerColor;
                 if (timerBarFill != null)
                     timerBarFill.GetComponent<Image>().color = barColor;
@@ -103,7 +103,7 @@ namespace Chess.Presentation
                 yield return null;
             }
 
-            // ≈∏¿Ã∏” ¡æ∑·
+            // ÌÉÄÏù¥Î®∏ Ï¢ÖÎ£å
             if (timerBarFill != null)
             {
                 timerBarFill.anchorMax = new Vector2(0, 1);

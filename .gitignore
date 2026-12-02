@@ -85,3 +85,9 @@ crashlytics-build.properties
 
 # Firebase emulator logs
 *-debug.log
+
+# Cloud Functions 의존성 (npm install로 재생성)
+functions/node_modules/
+
+# Claude Code 로컬 설정
+.claude/settings.local.json

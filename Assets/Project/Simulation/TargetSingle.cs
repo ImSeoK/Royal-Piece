@@ -26,7 +26,7 @@ namespace Chess.Simulation
                 if (targetAlly == isAlly)
                 {
                     targets.Add(unit);
-                    return targets; // ´ÜÀÏ ´ë»óÀÌ¹Ç·Î Ã¹ ¹øÂ°¸¸ ¹İÈ¯
+                    return targets; // ë‹¨ì¼ ëŒ€ìƒì´ë¯€ë¡œ ì²« ë²ˆì§¸ë§Œ ë°˜í™˜
                 }
             }
 

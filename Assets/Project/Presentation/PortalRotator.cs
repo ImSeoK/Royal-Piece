@@ -4,12 +4,12 @@ namespace Chess.Presentation
 {
     public class PortalRotator : MonoBehaviour
     {
-        [Header("¸µ ¿ÀºêÁ§Æ®")]
+        [Header("ë§ ì˜¤ë¸Œì íŠ¸")]
         public RectTransform ring1;
         public RectTransform ring2;
         public RectTransform ring3;
 
-        [Header("È¸Àü ¼Óµµ (µµ/ÃÊ)")]
+        [Header("íšŒì „ ì†ë„ (ë„/ì´ˆ)")]
         public float ring1Speed = 15f;
         public float ring2Speed = -25f;
         public float ring3Speed = 40f;

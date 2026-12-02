@@ -16,10 +16,10 @@ namespace Chess.Simulation
             this.playerID = playerID;
         }
 
-        // AI ÅÏ ½ÇÇà
+        // AI í„´ ì‹¤í–‰
         public (UnitState unit, Vector2Int targetPos) DecideMove()
         {
-            // ³» À¯´Öµé °¡Á®¿À±â
+            // ë‚´ ìœ ë‹›ë“¤ ê°€ì ¸ì˜¤ê¸°
             var myUnits = board.GetAllUnits()
                 .Where(u => u.ownerID == playerID && u.IsAlive)
                 .ToList();
@@ -27,45 +27,45 @@ namespace Chess.Simulation
             if (myUnits.Count == 0)
                 return (null, Vector2Int.zero);
 
-            // Àü·« 1: °ø°İ °¡´ÉÇÑ À¯´Ö ¿ì¼±
+            // ì „ëµ 1: ê³µê²© ê°€ëŠ¥í•œ ìœ ë‹› ìš°ì„ 
             foreach (var unit in myUnits)
             {
                 var moves = MovementResolver.GetValidMoves(unit, board);
 
                 foreach (var move in moves)
                 {
-                    // ÀûÀÌ ÀÖ´Â À§Ä¡¸é °ø°İ
+                    // ì ì´ ìˆëŠ” ìœ„ì¹˜ë©´ ê³µê²©
                     if (board.TryGetUnit(move, out var target))
                     {
                         if (target.ownerID != playerID)
                         {
-                            Debug.Log($"[AI] °ø°İ ¼±ÅÃ: {unit.definition.unitName} ¡æ {target.definition.unitName}");
+                            Debug.Log($"[AI] ê³µê²© ì„ íƒ: {unit.definition.unitName} â†’ {target.definition.unitName}");
                             return (unit, move);
                         }
                     }
                 }
             }
 
-            // Àü·« 2: °ø°İ ¸øÇÏ¸é ·£´ı ÀÌµ¿
-            // ÀÌµ¿ °¡´ÉÇÑ À¯´Ö¸¸ ÇÊÅÍ¸µ
+            // ì „ëµ 2: ê³µê²© ëª»í•˜ë©´ ëœë¤ ì´ë™
+            // ì´ë™ ê°€ëŠ¥í•œ ìœ ë‹›ë§Œ í•„í„°ë§
             var movableUnits = myUnits
                 .Where(u => MovementResolver.GetValidMoves(u, board).Count > 0)
                 .ToList();
 
             if (movableUnits.Count == 0)
             {
-                Debug.Log("[AI] ÀÌµ¿ °¡´ÉÇÑ À¯´Ö ¾øÀ½");
+                Debug.Log("[AI] ì´ë™ ê°€ëŠ¥í•œ ìœ ë‹› ì—†ìŒ");
                 return (null, Vector2Int.zero);
             }
 
-            // ·£´ı À¯´Ö ¼±ÅÃ
+            // ëœë¤ ìœ ë‹› ì„ íƒ
             var randomUnit = movableUnits[Random.Range(0, movableUnits.Count)];
             var validMoves = MovementResolver.GetValidMoves(randomUnit, board);
 
-            // ·£´ı ÀÌµ¿ ¼±ÅÃ
+            // ëœë¤ ì´ë™ ì„ íƒ
             var randomMove = validMoves[Random.Range(0, validMoves.Count)];
 
-            Debug.Log($"[AI] ·£´ı ÀÌµ¿: {randomUnit.definition.unitName} ¡æ ({randomMove.x}, {randomMove.y})");
+            Debug.Log($"[AI] ëœë¤ ì´ë™: {randomUnit.definition.unitName} â†’ ({randomMove.x}, {randomMove.y})");
             return (randomUnit, randomMove);
         }
     }

@@ -18,7 +18,7 @@ namespace Chess.Presentation
             if (lineRenderer == null)
                 lineRenderer = GetComponent<LineRenderer>();
 
-            // ¾à°£ À§·Î ¿Ã·Á¼­ º¸ÀÌ°Ô
+            // ì•½ê°„ ìœ„ë¡œ ì˜¬ë ¤ì„œ ë³´ì´ê²Œ
             start.z = -1;
             end.z = -1;
 

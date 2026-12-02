@@ -5,8 +5,8 @@ namespace Chess.Core
     [Serializable]
     public class OwnedUnitInstance
     {
-        public string instanceId;   // °³º° °íÀ¯ ID
-        public string unitName;     // UnitDefinition ÂüÁ¶¿ë
+        public string instanceId;   // ê°œë³„ ê³ ìœ  ID
+        public string unitName;     // UnitDefinition ì°¸ì¡°ìš©
         public int enhanceLevel;    // 0~10
 
         public OwnedUnitInstance(string unitName)
