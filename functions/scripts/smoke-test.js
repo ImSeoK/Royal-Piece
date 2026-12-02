@@ -1,0 +1,182 @@
+/**
+ * 에뮬레이터 스모크 테스트 — 서버 함수 전체 흐름 확인용.
+ *   1) firebase emulators:start --only functions,firestore
+ *   2) cd functions && node scripts/smoke-test.js
+ * 실제 서버에는 접속하지 않음 (127.0.0.1 에뮬레이터 전용).
+ */
+process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+const admin = require("firebase-admin");
+const { FieldValue, Timestamp } = require("firebase-admin/firestore");
+admin.initializeApp({ projectId: "royalpiece-1e5b7" });
+const db = admin.firestore();
+
+const BASE = "http://127.0.0.1:5001/royalpiece-1e5b7/asia-northeast3";
+const FS   = "http://127.0.0.1:8080/v1/projects/royalpiece-1e5b7/databases/(default)/documents";
+
+// 에뮬레이터는 서명 검증을 하지 않으므로 서명 없는 토큰으로 uid 지정
+function token(uid) {
+    const b = o => Buffer.from(JSON.stringify(o)).toString("base64url");
+    const now = Math.floor(Date.now() / 1000);
+    return `${b({ alg: "none", typ: "JWT" })}.${b({
+        iss: "https://securetoken.google.com/royalpiece-1e5b7", aud: "royalpiece-1e5b7",
+        sub: uid, user_id: uid, iat: now, exp: now + 3600, auth_time: now, firebase: { sign_in_provider: "anonymous" },
+    })}.`;
+}
+
+async function call(uid, name, data = {}) {
+    const res = await fetch(`${BASE}/${name}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token(uid)}` },
+        body: JSON.stringify({ data }),
+    });
+    const j = await res.json();
+    if (j.error) { const e = new Error(`${name}: ${j.error.status} ${j.error.message}`); e.status = j.error.status; throw e; }
+    return j.result;
+}
+
+let pass = 0, failN = 0;
+function ok(cond, msg) { if (cond) { pass++; console.log("  ✔", msg); } else { failN++; console.log("  ✘", msg); } }
+async function expectFail(p, status, msg) {
+    try { await p; ok(false, `${msg} (실패해야 함)`); }
+    catch (e) { ok(!status || e.status === status, `${msg} → ${e.status}`); }
+}
+const user = async uid => (await db.doc(`users/${uid}`).get()).data();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+    const A = "smoke-a-" + Date.now(), B = "smoke-b-" + Date.now();
+
+    console.log("[초기화]");
+    const ia = await call(A, "initPlayer");
+    ok(ia.created && ia.currency === 5000 && ia.gems === 3000, `신규 유저 5000골드/3000젬 (${ia.currency}/${ia.gems})`);
+    ok((await user(A)).ownedUnits.length === 7, "시작 유닛 7개");
+    const ia2 = await call(A, "initPlayer");
+    ok(!ia2.created && ia2.gems === 3000, "재호출해도 중복 지급 없음");
+    await call(B, "initPlayer");
+
+    console.log("[설정]");
+    const cfg = await call(A, "getEconomyConfig");
+    ok(cfg.rank.win === 45 && cfg.match.goldWin === 80 && !cfg.iap, "설정 조회 (iap 비공개)");
+
+    console.log("[뽑기]");
+    const g10 = await call(A, "gachaPull", { count: 10 });
+    ok(g10.results.length === 10 && g10.gems === 2100, `10연차 → 젬 ${g10.gems}`);
+    ok(["Rare", "Epic", "Legendary"].includes(g10.results[9].rarity), `10번째 Rare 이상 (${g10.results[9].rarity})`);
+    ok((await user(A)).ownedUnits.length === 17, "유닛 17개");
+    await call(A, "devGrant", { gems: -2100 + 50 });
+    await expectFail(call(A, "gachaPull", { count: 1 }), "FAILED_PRECONDITION", "젬 부족 시 거부");
+
+    console.log("[천장]");
+    await call(A, "devGrant", { gems: 100 * 100 });
+    let legendAt = null;
+    for (let i = 1; i <= 100; i++) {
+        const r = await call(A, "gachaPull", { count: 1 });
+        if (r.results[0].rarity === "Legendary") { legendAt = i; break; }
+    }
+    ok(legendAt !== null && legendAt <= 100, `100회 안에 Legendary (${legendAt}회째)`);
+
+    console.log("[강화]");
+    await call(A, "devGrant", { units: ["첸", "첸", "첸"] });
+    let u = await user(A);
+    const chens = u.ownedUnits.filter(x => x.unitName === "첸");
+    const target = chens[0];
+    const mats = chens.slice(1, 4).map(x => x.instanceId);
+    const goldBefore = u.currency;
+    await expectFail(call(A, "enhanceUnit", { targetId: target.instanceId, materialIds: mats.slice(0, 2) }), "INVALID_ARGUMENT", "재료 개수 부족 거부");
+    await expectFail(call(A, "enhanceUnit", { targetId: target.instanceId, materialIds: [mats[0], mats[1], target.instanceId] }), "INVALID_ARGUMENT", "대상을 재료로 거부");
+    const other = u.ownedUnits.find(x => x.unitName !== "첸");
+    await expectFail(call(A, "enhanceUnit", { targetId: target.instanceId, materialIds: [mats[0], mats[1], other.instanceId] }), "INVALID_ARGUMENT", "다른 유닛 재료 거부");
+    const en = await call(A, "enhanceUnit", { targetId: target.instanceId, materialIds: mats });
+    ok(en.target.enhanceLevel === 1 && en.cost === 30 && en.currency === goldBefore - 30, `+1 강화, 비용 30 (골드 ${en.currency})`);
+    await expectFail(call(A, "enhanceUnit", { targetId: target.instanceId, materialIds: mats }), "NOT_FOUND", "쓴 재료 재사용 거부");
+
+    console.log("[교환]");
+    await call(A, "devGrant", { units: ["팔란", "록", "슈텐", "라프", "라크"] });
+    u = await user(A);
+    const commons = ["팔란", "록", "슈텐", "라프", "라크"].map(n => u.ownedUnits.filter(x => x.unitName === n).pop().instanceId);
+    const ex = await call(A, "exchangeUnit", { targetUnitName: "카브", materialIds: commons });
+    ok(ex.added.unitName === "카브" && ex.cost === 100, "Common 5개 + 100골드 → 카브");
+    await call(A, "devGrant", { units: ["레나", "모노"] });
+    u = await user(A);
+    const mixed = [u.ownedUnits.find(x => x.unitName === "레나").instanceId, u.ownedUnits.find(x => x.unitName === "모노").instanceId];
+    await expectFail(call(A, "exchangeUnit", { targetUnitName: "첸", materialIds: [...mixed, ...mixed.slice(0, 1)] }), "INVALID_ARGUMENT", "중복 재료 거부");
+
+    console.log("[판매]");
+    const sellGold = (await user(A)).currency;
+    const sell = await call(A, "sellUnits", { instanceIds: [ex.added.instanceId] });
+    ok(sell.gold === 50 && sell.currency === sellGold + 50, "Common 판매 +50");
+
+    console.log("[출석]");
+    const at = await call(A, "claimAttendance");
+    ok(at.granted.gems === 40 && at.granted.currency === 100 && at.totalDays === 1, "출석 40젬 + 100골드");
+    await expectFail(call(A, "claimAttendance"), "ALREADY_EXISTS", "하루 두 번 거부");
+
+    console.log("[대전 결과 / 랭크 / 미션]");
+    const startA = await user(A), startB = await user(B);
+    const events = Array.from({ length: 6 }, (_, i) => ({ eventType: "move", turn: i }));
+    for (let i = 0; i < 3; i++) {
+        const id = `smoke-game-${Date.now()}-${i}`;
+        await db.doc(`gameLogs/${id}`).set({
+            player0uid: A, player1uid: B, winnerPlayerID: 0, isRanked: true, events,
+            submittedBy: A, timestamp: FieldValue.serverTimestamp(),
+        });
+        for (let t = 0; t < 40; t++) { await sleep(250); if ((await db.doc(`gameLogs/${id}`).get()).data().verified !== undefined) break; }
+        const log = (await db.doc(`gameLogs/${id}`).get()).data();
+        ok(log.verified === true, `게임 ${i + 1} 검증 (${JSON.stringify(log.result[A])})`);
+    }
+    const a3 = await user(A), b3 = await user(B);
+    ok(a3.rankPoints === startA.rankPoints + 45 + 50 + 55, `A 3연승 → +45/+50/+55 = ${a3.rankPoints}`);
+    ok(a3.rankStreak === 3, "A 연승 3");
+    ok(b3.rankPoints === 0, `B 0점 바닥 유지 (${b3.rankPoints})`);
+    ok(a3.currency === startA.currency + 240 && b3.currency === startB.currency + 90, "골드 승 80×3 / 패 30×3");
+    ok(a3.daily.games === 3 && a3.daily.wins === 3 && a3.daily.completed && a3.weekly.completeDays === 1, "일일 미션 진행 + 일일 완료일");
+
+    const m1 = await call(A, "claimMission", { period: "daily", id: "win3" });
+    ok(m1.granted.currency === 150, "3승 미션 150골드");
+    await expectFail(call(A, "claimMission", { period: "daily", id: "win3" }), "ALREADY_EXISTS", "미션 중복 수령 거부");
+    await expectFail(call(B, "claimMission", { period: "daily", id: "win1" }), "FAILED_PRECONDITION", "미달성 미션 거부");
+
+    console.log("[승급 우편 / 우편함]");
+    await call(A, "devGrant", { rankPoints: 290 });
+    const id = `smoke-game-${Date.now()}-promo`;
+    await db.doc(`gameLogs/${id}`).set({ player0uid: A, player1uid: B, winnerPlayerID: 0, isRanked: true, events, submittedBy: A, timestamp: FieldValue.serverTimestamp() });
+    for (let t = 0; t < 40; t++) { await sleep(250); if ((await db.doc(`gameLogs/${id}`).get()).data().verified !== undefined) break; }
+    const mails = await db.collection(`users/${A}/mail`).get();
+    ok(mails.docs.some(d => d.data().source === "promotion:C"), "첫 C 달성 우편 (200젬)");
+    const gemsBefore = (await user(A)).gems;
+    const cm = await call(A, "claimMail");
+    ok(cm.granted.gems === 200 && cm.gems === gemsBefore + 200, "우편 전체 수령 +200젬");
+
+    console.log("[AI 보고 / 업적]");
+    for (let i = 0; i < 10; i++) await call(A, "reportAiGame", { won: true });
+    const ach = await call(A, "claimAchievement", { id: "ai_win_10" });
+    ok(ach.granted.gems === 100, "AI 10승 업적 100젬");
+
+    console.log("[결제 — 에뮬레이터는 검증 없이 지급]");
+    const pg = await call(A, "purchaseGrant", { productId: "gem_small" });
+    ok(pg.granted.gems === 1000, "gem_small 1000젬");
+
+    console.log("[시즌 종료]");
+    await call(A, "devGrant", { rankPoints: 1250 });   // S
+    const beforeSeason = await user(A);
+    await call(A, "devGrant", { runSeasonReset: true });
+    const afterSeason = await user(A);
+    ok(afterSeason.rankPoints === 900 && afterSeason.rankStreak === 0, `S → A3 (900), 연승 초기화 (${afterSeason.rankPoints})`);
+    const seasonMail = (await db.collection(`users/${A}/mail`).where("claimed", "==", false).get()).docs.map(d => d.data());
+    ok(seasonMail.some(m => m.gems === 3000), "S 주간 보상 3000젬 우편");
+    ok(afterSeason.rankSeason > beforeSeason.rankSeason, "시즌 키 갱신");
+
+    console.log("[보안 규칙 — 클라이언트 직접 쓰기]");
+    const rest = async (uid, method, path, body) => (await fetch(`${FS}/${path}`, {
+        method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token(uid)}` },
+        body: body ? JSON.stringify(body) : undefined })).status;
+    ok(await rest(A, "PATCH", `users/${A}?updateMask.fieldPaths=gems`, { fields: { gems: { integerValue: "999999" } } }) === 403, "젬 직접 수정 차단");
+    ok(await rest(A, "PATCH", `users/${A}?updateMask.fieldPaths=ownedUnits`, { fields: { ownedUnits: { arrayValue: {} } } }) === 403, "유닛 직접 수정 차단");
+    ok(await rest(A, "PATCH", `users/${A}?updateMask.fieldPaths=email`, { fields: { email: { stringValue: "x@y.z" } } }) === 200, "email은 허용");
+    ok(await rest(A, "GET", `users/${B}`) === 403, "남의 문서 읽기 차단");
+    ok(await rest(A, "POST", `gameLogs?documentId=fake-${Date.now()}`, { fields: {
+        player0uid: { stringValue: "x" }, player1uid: { stringValue: "y" }, submittedBy: { stringValue: A } } }) === 403, "남의 대전 로그 제출 차단");
+
+    console.log(`\n결과: ${pass} 통과 / ${failN} 실패`);
+    process.exit(failN ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

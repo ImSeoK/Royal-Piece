@@ -25,7 +25,7 @@ MonoBehaviour:
   isPawn: 0
   isQueen: 1
   rarity: 1
-  gachaWeight: 1
+  gachaWeight: 0.6
   activeSkill: {fileID: 11400000, guid: 30f5a775478c0654099f541a68e58748, type: 2}
   passiveSkills:
   - {fileID: 11400000, guid: c5cf2350183ae8a4a8a8806a3f141d4c, type: 2}

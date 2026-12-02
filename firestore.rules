@@ -3,33 +3,53 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function signedIn() { return request.auth != null; }
+
     // ─── 유저 문서 ──────────────────────────────────────────────
+    // 재화·유닛·랭크·미션 등 게임 데이터는 Cloud Functions(관리자 권한)만 수정.
+    // 클라이언트는 아래 목록의 표시용 필드만 쓸 수 있음.
     match /users/{uid} {
-      // 본인만 읽기 가능
-      allow read: if request.auth != null && request.auth.uid == uid;
+      allow read: if signedIn() && request.auth.uid == uid;
 
-      // 클라이언트가 쓸 수 있는 필드 제한
-      // rankPoints는 Cloud Function(관리자 SDK)만 변경 가능
-      // TODO Phase 2: currency 잠금 복구 — 현재 테스트용으로 클라이언트 쓰기 임시 허용 (2026-12-02)
-      //   복구 시 아래 줄 추가:
-      //   && !("currency" in request.resource.data.diff(resource.data).affectedKeys())
-      allow write: if request.auth != null
-                   && request.auth.uid == uid
-                   && !("rankPoints" in request.resource.data.diff(resource.data).affectedKeys());
+      // 문서 생성은 서버(initPlayer)가 함
+      allow create: if false;
 
-      // 신규 유저 문서 생성 (rankPoints/currency 초기값 포함 허용)
-      allow create: if request.auth != null && request.auth.uid == uid;
+      allow update: if signedIn() && request.auth.uid == uid
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(["email", "nickname", "settings"]);
+
+      allow delete: if false;
+
+      // 우편함 — 읽기만 (수령은 서버 claimMail)
+      match /mail/{mailId} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow write: if false;
+      }
+    }
+
+    // ─── 설정 (경제 수치 등) — 읽기만 ────────────────────────────
+    match /config/{doc} {
+      allow read: if signedIn() && doc == "economy";
+      allow write: if false;
+    }
+
+    // ─── 시즌 통계 — 서버 전용 ──────────────────────────────────
+    match /seasons/{season} {
+      allow read, write: if false;
     }
 
     // ─── 게임 로그 ──────────────────────────────────────────────
+    // 참가자만, 자기 이름으로만 제출. 검증 결과 필드(verified 등)는 넣을 수 없음.
     match /gameLogs/{gameId} {
-      // 로그인된 사용자는 쓰기 가능 (제출)
-      // 읽기는 자신이 참여한 게임만 (submittedBy 기준)
-      allow create: if request.auth != null;
-      allow read:   if request.auth != null
+      allow create: if signedIn()
+                    && request.resource.data.submittedBy == request.auth.uid
+                    && (request.resource.data.player0uid == request.auth.uid
+                     || request.resource.data.player1uid == request.auth.uid)
+                    && !("verified" in request.resource.data)
+                    && !("result" in request.resource.data);
+      allow read:   if signedIn()
                     && (resource.data.player0uid == request.auth.uid
                      || resource.data.player1uid == request.auth.uid);
-      // 수정은 Cloud Function만 (클라이언트 차단)
       allow update, delete: if false;
     }
   }

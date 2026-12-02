@@ -1,0 +1,452 @@
+[
+  {
+    "unitName": "King",
+    "asset": "Assets/Project/Data/WhiteKing.asset",
+    "rarity": "Common",
+    "isKing": true,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "Pawn",
+    "asset": "Assets/Project/Data/WhitePawn.asset",
+    "rarity": "Common",
+    "isKing": false,
+    "isPawn": true,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "벤트",
+    "asset": "Assets/Project/Data/Rook/Bent.asset",
+    "rarity": "Rare",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "워든",
+    "asset": "Assets/Project/Data/Rook/Warden.asset",
+    "rarity": "Epic",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "모노",
+    "asset": "Assets/Project/Data/Rook/Mono.asset",
+    "rarity": "Epic",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "아노말리",
+    "asset": "Assets/Project/Data/Enchanter/Anomaly.asset",
+    "rarity": "Epic",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "아스트레오",
+    "asset": "Assets/Project/Data/Bishop/Astreo.asset",
+    "rarity": "Legendary",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "크로노스",
+    "asset": "Assets/Project/Data/Bishop/Kronos.asset",
+    "rarity": "Epic",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "르미엘",
+    "asset": "Assets/Project/Data/Bishop/Lumiel.asset",
+    "rarity": "Epic",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "모르카",
+    "asset": "Assets/Project/Data/Bishop/MorkA.asset",
+    "rarity": "Epic",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "시르반",
+    "asset": "Assets/Project/Data/Bishop/Syrvan.asset",
+    "rarity": "Epic",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "돔",
+    "asset": "Assets/Project/Data/Knight/Dome.asset",
+    "rarity": "Epic",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "글래시온",
+    "asset": "Assets/Project/Data/Knight/Glacion.asset",
+    "rarity": "Legendary",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "벨크라스",
+    "asset": "Assets/Project/Data/Knight/Velkras.asset",
+    "rarity": "Epic",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "자르칸",
+    "asset": "Assets/Project/Data/Knight/Zarkan.asset",
+    "rarity": "Rare",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "제피로스",
+    "asset": "Assets/Project/Data/Knight/Zephyros.asset",
+    "rarity": "Epic",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "벨",
+    "asset": "Assets/Project/Data/Enchanter/Bell.asset",
+    "rarity": "Epic",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "카이로스",
+    "asset": "Assets/Project/Data/Enchanter/Kairos.asset",
+    "rarity": "Legendary",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "미요",
+    "asset": "Assets/Project/Data/Enchanter/Miyo.asset",
+    "rarity": "Epic",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "연각",
+    "asset": "Assets/Project/Data/Enchanter/Yeongak.asset",
+    "rarity": "Epic",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "연무",
+    "asset": "Assets/Project/Data/Enchanter/Yeonmu.asset",
+    "rarity": "Epic",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "엘로비아",
+    "asset": "Assets/Project/Data/Queen/Elovia.asset",
+    "rarity": "Rare",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": true,
+    "gachaWeight": 0.6
+  },
+  {
+    "unitName": "리세",
+    "asset": "Assets/Project/Data/Queen/Lysse.asset",
+    "rarity": "Rare",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": true,
+    "gachaWeight": 0.6
+  },
+  {
+    "unitName": "레나",
+    "asset": "Assets/Project/Data/Queen/Rena.asset",
+    "rarity": "Epic",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": true,
+    "gachaWeight": 0.6
+  },
+  {
+    "unitName": "앵크",
+    "asset": "Assets/Project/Data/Rook/Anch.asset",
+    "rarity": "Rare",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "베덴",
+    "asset": "Assets/Project/Data/Rook/Beden.asset",
+    "rarity": "Rare",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "첸",
+    "asset": "Assets/Project/Data/Rook/Chen.asset",
+    "rarity": "Common",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "팔라디움",
+    "asset": "Assets/Project/Data/Rook/Paladium.asset",
+    "rarity": "Legendary",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "팔란",
+    "asset": "Assets/Project/Data/Rook/Palan.asset",
+    "rarity": "Common",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "록",
+    "asset": "Assets/Project/Data/Rook/Rok.asset",
+    "rarity": "Common",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "슈텐",
+    "asset": "Assets/Project/Data/Rook/Suetain.asset",
+    "rarity": "Common",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "다윈",
+    "asset": "Assets/Project/Data/Knight/Dawin.asset",
+    "rarity": "Common",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "카토",
+    "asset": "Assets/Project/Data/Knight/Kato.asset",
+    "rarity": "Rare",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "폴",
+    "asset": "Assets/Project/Data/Knight/Pole.asset",
+    "rarity": "Common",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "라프",
+    "asset": "Assets/Project/Data/Knight/Rap.asset",
+    "rarity": "Common",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "라크",
+    "asset": "Assets/Project/Data/Knight/Rark.asset",
+    "rarity": "Common",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "토드라",
+    "asset": "Assets/Project/Data/Knight/Toadra.asset",
+    "rarity": "Rare",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "JS",
+    "asset": "Assets/Project/Data/Knight/JS.asset",
+    "rarity": "Epic",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "D.C",
+    "asset": "Assets/Project/Data/Enchanter/D.C.asset",
+    "rarity": "Rare",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "단즈",
+    "asset": "Assets/Project/Data/Enchanter/Danz.asset",
+    "rarity": "Common",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "카로",
+    "asset": "Assets/Project/Data/Enchanter/Karo.asset",
+    "rarity": "Rare",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "마르탈",
+    "asset": "Assets/Project/Data/Bishop/Martal.asset",
+    "rarity": "Common",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "라스",
+    "asset": "Assets/Project/Data/Enchanter/Ras.asset",
+    "rarity": "Common",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "위룬",
+    "asset": "Assets/Project/Data/Enchanter/Weroon.asset",
+    "rarity": "Common",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "엘리",
+    "asset": "Assets/Project/Data/Bishop/Elly.asset",
+    "rarity": "Common",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "카브",
+    "asset": "Assets/Project/Data/Bishop/Karve.asset",
+    "rarity": "Common",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "페볼",
+    "asset": "Assets/Project/Data/Bishop/Pebol.asset",
+    "rarity": "Rare",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "셀라",
+    "asset": "Assets/Project/Data/Bishop/Sella.asset",
+    "rarity": "Common",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "베르타",
+    "asset": "Assets/Project/Data/Bishop/Verta.asset",
+    "rarity": "Rare",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  },
+  {
+    "unitName": "루미",
+    "asset": "Assets/Project/Data/Bishop/Lumi.asset",
+    "rarity": "Common",
+    "isKing": false,
+    "isPawn": false,
+    "isQueen": false,
+    "gachaWeight": 1
+  }
+]
