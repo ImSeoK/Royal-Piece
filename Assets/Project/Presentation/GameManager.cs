@@ -42,6 +42,7 @@ namespace Chess.Presentation
         private bool _isOnlineMode;
         private int  _localPlayerID;          // Host=0, Client=1
         private bool _waitingForOnlineSetup;
+        private bool _gameEnded;   // 온라인: 결과 처리 완료 여부 (이탈/항복/킹 사망 중복 처리 방지)
 
         // 게임 이벤트 로그 (Phase 5 Cloud Function 검증용)
         [System.Serializable]
@@ -112,6 +113,11 @@ namespace Chess.Presentation
             {
                 _waitingForOnlineSetup = true;
                 turnManager.useAI = false;
+                if (PhotonManager.Instance != null)
+                {
+                    PhotonManager.Instance.OnOpponentLeft   += HandleOpponentLeft;
+                    PhotonManager.Instance.OnConnectionLost += HandleConnectionLost;
+                }
                 // NetworkGameBridge.Spawned() 이후 OnDecksReady() 호출까지 대기
             }
             else
@@ -130,8 +136,45 @@ namespace Chess.Presentation
             player0Deck            = p0Deck;
             player1Deck            = p1Deck;
             BoardVisualizer.IsFlipped = (localPlayerID == 1);  // Player 2는 보드 반전
+            // 양쪽이 같은 세션 이름으로 시드 → 무작위 대상 스킬 결과 동기화
+            Chess.Simulation.SkillExecutor.SetRandomSeed(NetworkGameBridge.Instance?.SessionId ?? "");
             Debug.Log($"[GameManager] 온라인 덱 준비 완료 LocalPlayer={localPlayerID} IsFlipped={BoardVisualizer.IsFlipped}");
             InitializeGame();
+        }
+
+        void OnDestroy()
+        {
+            if (PhotonManager.Instance != null)
+            {
+                PhotonManager.Instance.OnOpponentLeft   -= HandleOpponentLeft;
+                PhotonManager.Instance.OnConnectionLost -= HandleConnectionLost;
+            }
+        }
+
+        /// <summary>온라인: 상대가 대전 중 나감 → 기권승 처리. 게임 시작 전이면 매치 취소.</summary>
+        void HandleOpponentLeft()
+        {
+            if (!_isOnlineMode || _gameEnded) return;
+            if (_waitingForOnlineSetup) { AbortOnlineMatch("상대가 게임 시작 전에 나감"); return; }
+            Debug.Log("[GameManager] 상대 이탈 → 기권승 처리");
+            ReceiveSurrender(1 - _localPlayerID);
+        }
+
+        /// <summary>온라인: 내 연결이 끊김 → 기권패 처리 (끊긴 쪽이 패배). 게임 시작 전이면 매치 취소.</summary>
+        void HandleConnectionLost(string reason)
+        {
+            if (!_isOnlineMode || _gameEnded) return;
+            if (_waitingForOnlineSetup) { AbortOnlineMatch($"연결 끊김: {reason}"); return; }
+            Debug.LogWarning($"[GameManager] 연결 끊김({reason}) → 기권패 처리");
+            ShowForfeitDefeat(isRankedMode);
+        }
+
+        void AbortOnlineMatch(string reason)
+        {
+            _gameEnded = true;
+            Debug.LogWarning($"[GameManager] 매치 취소 — {reason}");
+            PhotonManager.Instance?.Disconnect();
+            UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
         }
 
         /// <summary>온라인 모드: 항복 버튼 클릭 시 RPC 전송.</summary>
@@ -144,6 +187,8 @@ namespace Chess.Presentation
         /// <summary>항복한 플레이어에게 DEFEAT 패널 표시 + 전적/랭크 처리.</summary>
         public void ShowForfeitDefeat(bool rankedMode)
         {
+            if (_gameEnded) return;
+            _gameEnded = true;
             enabled = false;
 
             int opponentID = 1 - _localPlayerID;  // 항복자 기준 상대 = 승자
@@ -153,7 +198,7 @@ namespace Chess.Presentation
             PlayerPrefs.SetInt("stat_total",  PlayerPrefs.GetInt("stat_total",  0) + 1);
             PlayerPrefs.Save();
 
-            if (!_isOnlineMode) PlayerInventory.Instance?.AddCurrency(15);
+            PlayerInventory.Instance?.AddCurrency(15);  // TODO Phase 2: 온라인 골드는 서버 지급으로 이관
             if (rankedMode && !_isOnlineMode) Chess.Core.RankSystem.AddLoss();
 
             _ = SubmitGameLog(opponentID);
@@ -164,11 +209,13 @@ namespace Chess.Presentation
         public void ReceiveSurrender(int surrenderingPlayerID)
         {
             if (surrenderingPlayerID == _localPlayerID) return;  // 자기 자신이 보낸 항복은 무시
+            if (_gameEnded) return;
+            _gameEnded = true;
             Debug.Log($"[GameManager] 상대 항복 수신 → 승리");
             enabled = false;
             int goldReward = 40;
             int rankDelta  = isRankedMode ? 15 : 0;
-            if (!_isOnlineMode) PlayerInventory.Instance?.AddCurrency(goldReward);
+            PlayerInventory.Instance?.AddCurrency(goldReward);  // TODO Phase 2: 온라인 골드는 서버 지급으로 이관
             if (isRankedMode && !_isOnlineMode) Chess.Core.RankSystem.AddWin();
             PlayerPrefs.SetInt("stat_wins",  PlayerPrefs.GetInt("stat_wins",  0) + 1);
             PlayerPrefs.SetInt("stat_total", PlayerPrefs.GetInt("stat_total", 0) + 1);
@@ -1275,6 +1322,11 @@ namespace Chess.Presentation
 
         IEnumerator HandleKingDeath(UnitState deadKing)
         {
+            if (_isOnlineMode)
+            {
+                if (_gameEnded) yield break;
+                _gameEnded = true;
+            }
             int winnerID = 1 - deadKing.ownerID;
             var winner = turnManager.GetPlayerData(winnerID);
             var loser = turnManager.GetPlayerData(deadKing.ownerID);
@@ -1308,7 +1360,7 @@ namespace Chess.Presentation
                 PlayerPrefs.SetInt("stat_total",  savedTotal);
                 PlayerPrefs.Save();
 
-                if (!_isOnlineMode) PlayerInventory.Instance?.AddCurrency(baseGold);
+                PlayerInventory.Instance?.AddCurrency(baseGold);  // TODO Phase 2: 온라인 골드는 서버 지급으로 이관
 
                 if (localWin)
                 {

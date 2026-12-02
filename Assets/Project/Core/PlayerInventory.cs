@@ -69,7 +69,8 @@ namespace Chess.Core
             if (data == null) return; // 신규 유저 — 로컬 데이터 유지
             if (ignoreFirestore) return; // Debug: Firestore 덮어쓰기 무시
 
-            currency = data.currency;
+            // 서버에 currency가 아직 없으면(기존 문서) 로컬 값 유지 → 다음 저장 때 서버에 기록됨
+            if (data.hasCurrency) currency = data.currency;
             gems     = data.gems;
             ownedUnitInstances.Clear();
             foreach (var entry in data.ownedUnits)

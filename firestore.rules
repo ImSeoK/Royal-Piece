@@ -9,11 +9,13 @@ service cloud.firestore {
       allow read: if request.auth != null && request.auth.uid == uid;
 
       // 클라이언트가 쓸 수 있는 필드 제한
-      // rankPoints, currency는 Cloud Function(관리자 SDK)만 변경 가능
+      // rankPoints는 Cloud Function(관리자 SDK)만 변경 가능
+      // TODO Phase 2: currency 잠금 복구 — 현재 테스트용으로 클라이언트 쓰기 임시 허용 (2026-12-02)
+      //   복구 시 아래 줄 추가:
+      //   && !("currency" in request.resource.data.diff(resource.data).affectedKeys())
       allow write: if request.auth != null
                    && request.auth.uid == uid
-                   && !("rankPoints" in request.resource.data.diff(resource.data).affectedKeys())
-                   && !("currency"   in request.resource.data.diff(resource.data).affectedKeys());
+                   && !("rankPoints" in request.resource.data.diff(resource.data).affectedKeys());
 
       // 신규 유저 문서 생성 (rankPoints/currency 초기값 포함 허용)
       allow create: if request.auth != null && request.auth.uid == uid;

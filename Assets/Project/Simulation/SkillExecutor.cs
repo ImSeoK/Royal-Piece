@@ -7,6 +7,27 @@ namespace Chess.Simulation
 {
     public static class SkillExecutor
     {
+        // ─── 결정론적 난수 (온라인 동기화용) ───────────────────────
+        // 온라인 대전은 양쪽 기기가 같은 계산을 각자 수행하므로, 무작위 선택도 같은 시드로 같은 결과가 나와야 함.
+        // UnityEngine.Random / System.Random은 기기·런타임마다 결과가 같다는 보장이 없어 자체 xorshift32 사용.
+        static uint _rngState = (uint)System.Environment.TickCount | 1u;
+
+        /// <summary>매치 시작 시 양쪽이 같은 키(세션 이름 등)로 호출. 오프라인은 호출 불필요.</summary>
+        public static void SetRandomSeed(string key)
+        {
+            uint h = 2166136261u;                       // FNV-1a — string.GetHashCode는 런타임마다 달라 사용 금지
+            foreach (char c in key ?? "") { h ^= c; h *= 16777619u; }
+            _rngState = h == 0 ? 1u : h;
+        }
+
+        static int NextRandom(int maxExclusive)
+        {
+            _rngState ^= _rngState << 13;
+            _rngState ^= _rngState >> 17;
+            _rngState ^= _rngState << 5;
+            return (int)(_rngState % (uint)maxExclusive);
+        }
+
         // Active skill - Range type, no caster, targets entire board
         // casterOwnerID: 시전자의 ownerID (온라인 동기화 시 Player 1이 쓸 때도 올바른 타겟 적용)
         public static void ExecuteActive(SkillDefinition skill, BoardState board, int casterOwnerID = 0)
@@ -68,9 +89,11 @@ namespace Chess.Simulation
 
             if (skill.selectRandomTarget)
             {
-                var pool = targets.Where(u => !u.definition.isKing && !u.definition.isPawn).ToList();
+                // 후보 순서를 좌표로 고정 (보드 내부 Dictionary 순회 순서에 의존하지 않도록)
+                var pool = targets.Where(u => !u.definition.isKing && !u.definition.isPawn)
+                                  .OrderBy(u => u.position.y).ThenBy(u => u.position.x).ToList();
                 if (pool.Count == 0) return new List<UnitState>();
-                targets = new List<UnitState> { pool[UnityEngine.Random.Range(0, pool.Count)] };
+                targets = new List<UnitState> { pool[NextRandom(pool.Count)] };
             }
 
             SkillEffect effect = CreateEffect(skill);

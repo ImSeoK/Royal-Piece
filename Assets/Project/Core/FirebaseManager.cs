@@ -18,6 +18,8 @@ namespace Chess.Core
     public class FirestorePlayerData
     {
         public int currency;
+        /// <summary>서버 문서에 currency 필드가 실제로 있었는지. 없으면 로컬 값 유지.</summary>
+        public bool hasCurrency;
         public int gems;
         public List<OwnedUnitEntry> ownedUnits = new List<OwnedUnitEntry>();
         public int rankPoints;
@@ -392,7 +394,7 @@ namespace Chess.Core
                 var data = new FirestorePlayerData();
                 var dict = snapshot.ToDictionary();
 
-                if (dict.TryGetValue("currency",           out var cur))  data.currency           = Convert.ToInt32(cur);
+                if (dict.TryGetValue("currency",           out var cur)) { data.currency = Convert.ToInt32(cur); data.hasCurrency = true; }
                 if (dict.TryGetValue("gems",               out var gm))   data.gems               = Convert.ToInt32(gm);
                 if (dict.TryGetValue("rankPoints",         out var rp))   data.rankPoints         = Convert.ToInt32(rp);
                 if (dict.TryGetValue("lastDailyBonus",     out var ldb))  data.lastDailyBonus     = ldb?.ToString() ?? "";
@@ -457,18 +459,21 @@ namespace Chess.Core
                 {
                     { "ownedUnits",          unitList },
                     { "gems",                data.gems },
+                    // TODO Phase 2: currency를 Cloud Function 전용으로 이관하면 이 줄 제거 + firestore.rules 재잠금
+                    { "currency",            data.currency },
                     { "lastDailyBonus",      data.lastDailyBonus ?? "" },
                     { "dailyMissionDate",    data.dailyMissionDate ?? "" },
                     { "dailyMissionWins",    data.dailyMissionWins },
                     { "dailyMissionClaimed", data.dailyMissionClaimed },
-                    // rankPoints / currency 는 Cloud Function만 수정
+                    // rankPoints 는 Cloud Function만 수정
                 };
 
                 // 이메일이 있을 때만 저장 (Apple 첫 로그인 시만 값 존재)
                 if (!string.IsNullOrEmpty(data.email))
                     dict["email"] = data.email;
 
-                await _db.Collection("users").Document(uid).SetAsync(dict);
+                // MergeAll: 보낸 필드만 갱신. 통째 교체(SetAsync 단독) 시 rankPoints가 삭제로 간주되어 규칙에 막힘
+                await _db.Collection("users").Document(uid).SetAsync(dict, SetOptions.MergeAll);
                 Debug.Log("[Firestore] 저장 완료");
             }
             catch (Exception e)
@@ -489,7 +494,8 @@ namespace Chess.Core
             if (string.IsNullOrEmpty(uid)) return;
             try
             {
-                await _db.Collection("users").Document(uid).UpdateAsync(fields);
+                // UpdateAsync는 문서가 없으면 실패 → MergeAll로 없으면 생성, 있으면 해당 필드만 갱신
+                await _db.Collection("users").Document(uid).SetAsync(fields, SetOptions.MergeAll);
             }
             catch (Exception e)
             {

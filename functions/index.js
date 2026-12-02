@@ -100,8 +100,8 @@ exports.verifyGameResult = onDocumentCreated("gameLogs/{gameId}", async (event) 
         const winnerData = winnerSnap.exists ? winnerSnap.data() : {};
         const loserData  = loserSnap.exists  ? loserSnap.data()  : {};
 
-        const winnerCurrency   = (winnerData.currency   || 0) + GOLD_WIN;
-        const loserCurrency    = (loserData.currency    || 0) + GOLD_LOSS;
+        // TODO Phase 2: 골드 지급을 서버로 이관하면 currency도 여기서 갱신 (GOLD_WIN / GOLD_LOSS)
+        //   현재는 클라이언트가 골드를 직접 저장하므로(임시) 서버는 rankPoints만 갱신 → 이중 지급/덮어쓰기 방지
         const winnerRankPoints = isRanked
             ? Math.max(0, (winnerData.rankPoints || 0) + RANK_WIN_DELTA)
             : (winnerData.rankPoints || 0);
@@ -109,8 +109,8 @@ exports.verifyGameResult = onDocumentCreated("gameLogs/{gameId}", async (event) 
             ? Math.max(0, (loserData.rankPoints  || 0) + RANK_LOSS_DELTA)
             : (loserData.rankPoints  || 0);
 
-        tx.set(winnerRef, { currency: winnerCurrency, rankPoints: winnerRankPoints }, { merge: true });
-        tx.set(loserRef,  { currency: loserCurrency,  rankPoints: loserRankPoints  }, { merge: true });
+        tx.set(winnerRef, { rankPoints: winnerRankPoints }, { merge: true });
+        tx.set(loserRef,  { rankPoints: loserRankPoints  }, { merge: true });
     });
 
     await snap.ref.update({ verified: true, verifiedWinner: winnerPlayerID });

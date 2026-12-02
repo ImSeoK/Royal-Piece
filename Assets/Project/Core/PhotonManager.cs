@@ -19,6 +19,10 @@ namespace Chess.Core
 
         public event Action OnMatchReady;
         public event Action<string> OnMatchFailed;
+        /// <summary>대전 중 상대가 나감 (호스트: 클라이언트 퇴장 / 클라이언트: 호스트가 정상 종료)</summary>
+        public event Action OnOpponentLeft;
+        /// <summary>대전 중 내 연결이 끊김 (타임아웃 등 — 원인이 내 쪽일 수 있음)</summary>
+        public event Action<string> OnConnectionLost;
 
         public bool IsHost { get; private set; }
         public NetworkRunner Runner => _runner;
@@ -130,21 +134,34 @@ namespace Chess.Core
         }
 
         public void OnPlayerLeft(NetworkRunner runner, PlayerRef player)
-            => Debug.Log($"[Photon] 플레이어 퇴장: {player}");
+        {
+            Debug.Log($"[Photon] 플레이어 퇴장: {player}");
+            if (player != runner.LocalPlayer)
+                OnOpponentLeft?.Invoke();
+        }
 
         public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason)
         {
             Debug.Log($"[Photon] Shutdown: {shutdownReason}");
             if (shutdownReason != ShutdownReason.Ok &&
                 shutdownReason != ShutdownReason.OperationCanceled)
+            {
                 OnMatchFailed?.Invoke(shutdownReason.ToString());
+                OnConnectionLost?.Invoke(shutdownReason.ToString());
+            }
         }
 
         public void OnConnectedToServer(NetworkRunner runner)
             => Debug.Log("[Photon] 서버 연결됨");
 
         public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason)
-            => Debug.Log($"[Photon] 서버 연결 끊김: {reason}");
+        {
+            Debug.Log($"[Photon] 서버 연결 끊김: {reason}");
+            // ByRemote: 호스트(상대)가 직접 세션을 종료 → 상대 이탈
+            // 그 외(Timeout 등): 내 네트워크 문제일 수 있으므로 연결 끊김으로 처리
+            if (reason == NetDisconnectReason.ByRemote) OnOpponentLeft?.Invoke();
+            else                                        OnConnectionLost?.Invoke(reason.ToString());
+        }
 
         public void OnConnectFailed(NetworkRunner runner, NetAddress remoteAddress, NetConnectFailedReason reason)
         {
