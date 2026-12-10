@@ -37,13 +37,7 @@ namespace Chess.Presentation
         static readonly Color BG_D = new Color(0.08f, 0.08f, 0.08f, 1f); // 더 어두운 회색
 
 
-        // ── 디버그 (에디터 전용) ──────────────────────────────────
-        [ContextMenu("Debug / Set D")] void DbgD() { PlayerPrefs.SetInt("rank_points",    0); Refresh(); }
-        [ContextMenu("Debug / Set C")] void DbgC() { PlayerPrefs.SetInt("rank_points",  300); Refresh(); }
-        [ContextMenu("Debug / Set B")] void DbgB() { PlayerPrefs.SetInt("rank_points",  600); Refresh(); }
-        [ContextMenu("Debug / Set A")] void DbgA() { PlayerPrefs.SetInt("rank_points",  900); Refresh(); }
-        [ContextMenu("Debug / Set S")] void DbgS() { PlayerPrefs.SetInt("rank_points", 1200); Refresh(); }
-        // ─────────────────────────────────────────────────────────
+        // 랭크 테스트: Login 씬 PlayerInventory 우클릭 → "DEV: 랭크 D~S" (서버 값 설정)
 
         public void Initialize(bool isRanked)
         {

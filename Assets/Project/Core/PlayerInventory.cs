@@ -258,5 +258,14 @@ namespace Chess.Core
 
         [ContextMenu("DEV: 주간 시즌 종료 실행 (에뮬레이터)")]
         void DevSeasonReset() => _ = ServerApi.Dev(new Dictionary<string, object> { { "runSeasonReset", true } });
+
+        // 랭크 점수를 서버(원본)에 설정 → 리스너 → RankSystem 캐시 → 화면 순서로 반영
+        [ContextMenu("DEV: 랭크 D (0점)")]    void DevRankD() => DevSetRank(0);
+        [ContextMenu("DEV: 랭크 C (300점)")]  void DevRankC() => DevSetRank(300);
+        [ContextMenu("DEV: 랭크 B (600점)")]  void DevRankB() => DevSetRank(600);
+        [ContextMenu("DEV: 랭크 A (900점)")]  void DevRankA() => DevSetRank(900);
+        [ContextMenu("DEV: 랭크 S (1200점)")] void DevRankS() => DevSetRank(1200);
+
+        void DevSetRank(int points) => _ = ServerApi.Dev(new Dictionary<string, object> { { "rankPoints", points } });
     }
 }
