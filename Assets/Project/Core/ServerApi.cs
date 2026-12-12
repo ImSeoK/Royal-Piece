@@ -8,7 +8,7 @@ namespace Chess.Core
 {
     /// <summary>
     /// Cloud Functions 호출 창구. 재화·유닛·랭크를 바꾸는 모든 행동은 여기를 거쳐 서버가 처리한다.
-    /// 에디터에서는 로컬 에뮬레이터(127.0.0.1:5001)로 연결.
+    /// 에디터에서는 기본으로 로컬 에뮬레이터(127.0.0.1:5001)에 연결 (FirebaseEnv 메뉴로 실서버 전환).
     /// </summary>
     public static class ServerApi
     {
@@ -41,7 +41,8 @@ namespace Chess.Core
                 {
                     _functions = FirebaseFunctions.GetInstance(Region);
 #if UNITY_EDITOR
-                    _functions.UseFunctionsEmulator("http://127.0.0.1:5001");
+                    if (FirebaseEnv.UseEmulator)
+                        _functions.UseFunctionsEmulator("http://127.0.0.1:5001");
 #endif
                 }
                 return _functions;

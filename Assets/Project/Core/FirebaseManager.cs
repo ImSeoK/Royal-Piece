@@ -156,6 +156,18 @@ namespace Chess.Core
             _appleAuthManager?.Update();
         }
 
+        /// <summary>
+        /// 종료(에디터에서는 Play 정지) 시 실시간 리스너 정리.
+        /// 참고: SDK 13.14.0은 에디터에서 Play 재진입(도메인 리로드) 시 네이티브 연결 때문에 멈추는 버그가 있었다.
+        /// 13.16.0에서 SDK가 직접 정리하도록 수정됨 → 13.17.1로 업그레이드. 여기서는 리스너만 끊는다.
+        /// (Firestore TerminateAsync를 Wait로 기다리면 메인 스레드를 막아 끝나지 않으므로 쓰지 않음)
+        /// </summary>
+        void OnApplicationQuit()
+        {
+            _userListener?.Stop();
+            _userListener = null;
+        }
+
         // ─── 초기화 ────────────────────────────────────────────────
 
         async Task InitializeAsync()
@@ -172,11 +184,14 @@ namespace Chess.Core
             _db   = FirebaseFirestore.DefaultInstance;
 
 #if UNITY_EDITOR
-            _db.Settings.Host       = "127.0.0.1:8080";
-            _db.Settings.SslEnabled = false;
-            // 에뮬레이터는 껐다 켜면 데이터가 초기화되므로 PC 디스크 캐시를 쓰지 않음
+            // 에디터는 에뮬레이터·실서버를 오가므로 PC 디스크 캐시를 쓰지 않음 (서로 섞이지 않게)
             _db.Settings.PersistenceEnabled = false;
-            Debug.Log("[Firebase] Firestore 에뮬레이터 연결 (127.0.0.1:8080)");
+            if (FirebaseEnv.UseEmulator)
+            {
+                _db.Settings.Host       = "127.0.0.1:8080";
+                _db.Settings.SslEnabled = false;
+                Debug.Log("[Firebase] Firestore 에뮬레이터 연결 (127.0.0.1:8080)");
+            }
 #endif
 
             IsInitialized = true;
