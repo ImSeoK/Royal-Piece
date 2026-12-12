@@ -180,14 +180,13 @@ namespace Chess.Presentation
         void UpdateDeckPreview()
         {
             if (deckPreviewRoot == null) return;
-            if (!PlayerPrefs.HasKey("PlayerDeck")) return;
             if (PlayerInventory.Instance == null) return;
 
             try
             {
-                string json = PlayerPrefs.GetString("PlayerDeck");
-                SavedDeckData data = JsonUtility.FromJson<SavedDeckData>(json);
+                SavedDeckData data = DeckStorage.Load();
                 if (data == null || data.customUnitNames == null) return;
+                DeckStorage.RemoveUnowned(data, PlayerInventory.Instance.ownedUnitInstances);
 
                 var slots = new List<Image>();
                 foreach (Transform child in deckPreviewRoot)
@@ -371,7 +370,7 @@ namespace Chess.Presentation
                 return;
             }
 
-            if (!PlayerPrefs.HasKey("PlayerDeck"))
+            if (!DeckStorage.HasDeck())
             {
                 Debug.LogWarning("[MainMenu] 저장된 덱이 없습니다! 덱 빌더로 이동합니다.");
                 SceneManager.LoadScene("DeckBuilder");
@@ -396,10 +395,17 @@ namespace Chess.Presentation
         {
             try
             {
-                string json = PlayerPrefs.GetString("PlayerDeck");
-                SavedDeckData data = JsonUtility.FromJson<SavedDeckData>(json);
+                var owned = PlayerInventory.Instance.ownedUnitInstances;
+                SavedDeckData data = DeckStorage.Load();
 
-                if (data == null || data.customUnitNames.Count == 0)
+                // 보유하지 않은 기물은 덱에서 제거 (판 기물·다른 계정 덱으로 대전하는 것 방지)
+                if (data != null && DeckStorage.RemoveUnowned(data, owned))
+                {
+                    DeckStorage.Save(data);
+                    Debug.LogWarning("[MainMenu] 보유하지 않은 기물을 덱에서 제거했습니다.");
+                }
+
+                if (data == null || data.customUnitNames == null || data.customUnitNames.Count == 0)
                 {
                     Debug.LogWarning("[MainMenu] 덱 데이터가 비어있습니다!");
                     return false;
@@ -407,14 +413,19 @@ namespace Chess.Presentation
 
                 PlayerDeck playerDeck = ScriptableObject.CreateInstance<PlayerDeck>();
                 playerDeck.customUnits = new List<UnitDefinition>();
+                playerDeck.customUnitEnhanceLevels = new List<int>();
 
+                // 이름 → 실제 보유 인스턴스 (강화 레벨을 대전에 반영하기 위함)
+                var instances = DeckStorage.PickInstances(data.customUnitNames, owned);
                 var deckUnits = new List<UnitDefinition>();
-                foreach (string unitName in data.customUnitNames)
+                for (int i = 0; i < data.customUnitNames.Count; i++)
                 {
-                    UnitDefinition unit = PlayerInventory.Instance.allUnitsDatabase.Find(u => u.unitName == unitName);
-                    if (unit != null)
+                    string unitName = data.customUnitNames[i];
+                    UnitDefinition unit = PlayerInventory.Instance.GetDefinition(unitName);
+                    if (unit != null && instances[i] != null)
                     {
                         playerDeck.customUnits.Add(unit);
+                        playerDeck.customUnitEnhanceLevels.Add(instances[i].enhanceLevel);
                         deckUnits.Add(unit);
                     }
                     else
@@ -422,10 +433,16 @@ namespace Chess.Presentation
                 }
 
                 if (!string.IsNullOrEmpty(data.kingName))
-                    playerDeck.king = PlayerInventory.Instance.allUnitsDatabase.Find(u => u.unitName == data.kingName);
+                {
+                    playerDeck.king = PlayerInventory.Instance.GetDefinition(data.kingName);
+                    playerDeck.kingEnhanceLevel = DeckStorage.PickInstances(new List<string> { data.kingName }, owned)[0]?.enhanceLevel ?? 0;
+                }
 
                 if (!string.IsNullOrEmpty(data.pawnName))
-                    playerDeck.pawn = PlayerInventory.Instance.allUnitsDatabase.Find(u => u.unitName == data.pawnName);
+                {
+                    playerDeck.pawn = PlayerInventory.Instance.GetDefinition(data.pawnName);
+                    playerDeck.pawnEnhanceLevel = DeckStorage.PickInstances(new List<string> { data.pawnName }, owned)[0]?.enhanceLevel ?? 0;
+                }
 
                 if (data.selectedSkillNames != null && data.selectedSkillNames.Count > 0)
                 {

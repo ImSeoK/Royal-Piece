@@ -174,6 +174,8 @@ namespace Chess.Core
 #if UNITY_EDITOR
             _db.Settings.Host       = "127.0.0.1:8080";
             _db.Settings.SslEnabled = false;
+            // 에뮬레이터는 껐다 켜면 데이터가 초기화되므로 PC 디스크 캐시를 쓰지 않음
+            _db.Settings.PersistenceEnabled = false;
             Debug.Log("[Firebase] Firestore 에뮬레이터 연결 (127.0.0.1:8080)");
 #endif
 
@@ -418,8 +420,12 @@ namespace Chess.Core
         void StartUserListener(string uid)
         {
             _userListener?.Stop();
-            _userListener = _db.Collection("users").Document(uid).Listen(snapshot =>
+            // MetadataChanges.Include: 캐시 값과 서버 값이 같아도 "서버 확인됨" 이벤트를 받기 위함
+            _userListener = _db.Collection("users").Document(uid).Listen(MetadataChanges.Include, snapshot =>
             {
+                // 디스크 캐시에서 온 값은 옛 데이터일 수 있음 → 서버가 확인해 준 값만 사용
+                if (snapshot.Metadata.IsFromCache) return;
+
                 FirestorePlayerData data = snapshot.Exists ? Parse(snapshot.ToDictionary()) : new FirestorePlayerData();
 
                 // Apple 첫 로그인 등 이메일이 서버에 없으면 저장 (클라이언트 쓰기 허용 필드)
@@ -533,7 +539,11 @@ namespace Chess.Core
 
         public async Task SubmitGameLogAsync(string gameId, Dictionary<string, object> logData)
         {
-            if (!IsLoggedIn || !IsServerAvailable || string.IsNullOrEmpty(gameId)) return;
+            if (!IsLoggedIn || !IsServerAvailable || string.IsNullOrEmpty(gameId))
+            {
+                Debug.LogWarning($"[Firestore] 게임 로그 제출 생략: loggedIn={IsLoggedIn}, server={IsServerAvailable}, gameId='{gameId}'");
+                return;
+            }
 
             logData["timestamp"]   = FieldValue.ServerTimestamp;
             logData["submittedBy"] = UID;

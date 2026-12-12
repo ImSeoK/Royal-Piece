@@ -210,9 +210,10 @@ namespace Chess.Presentation
             var candidates = new List<OwnedUnitInstance>();
             foreach (var inst in PlayerInventory.Instance.ownedUnitInstances)
             {
-                if (inst == targetInstance) continue;
+                // 객체 비교(==) 대신 instanceId 비교 — 목록이 갱신돼도 같은 기물을 정확히 걸러냄
+                if (inst.instanceId == targetInstance.instanceId) continue;
                 if (inst.unitName != targetDef.unitName) continue;
-                if (selectedMaterials.Contains(inst)) continue;
+                if (selectedMaterials.Exists(m => m != null && m.instanceId == inst.instanceId)) continue;
                 candidates.Add(inst);
             }
 

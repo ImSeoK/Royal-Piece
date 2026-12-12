@@ -11,7 +11,6 @@ namespace Chess.Presentation
 {
     public class DeckBuilderManager : MonoBehaviour
     {
-        private const string SAVE_KEY = "PlayerDeck";
 
         [Header("HUD")]
         public Button backButton;
@@ -364,17 +363,17 @@ namespace Chess.Presentation
                 foreach (var name in selectedSkillNames)
                     data.selectedSkillNames.Add(name);
 
-            string json = JsonUtility.ToJson(data);
-            PlayerPrefs.SetString(SAVE_KEY, json);
-            PlayerPrefs.Save();
+            DeckStorage.Save(data);
         }
 
         void LoadDeck()
         {
-            if (!PlayerPrefs.HasKey(SAVE_KEY)) return;
-            string json = PlayerPrefs.GetString(SAVE_KEY);
-            SavedDeckData data = JsonUtility.FromJson<SavedDeckData>(json);
+            SavedDeckData data = DeckStorage.Load();
             if (data == null) return;
+
+            // 보유하지 않은 기물(판매·재료 소모·다른 계정 덱)은 빼고, 정리된 덱을 다시 저장
+            if (DeckStorage.RemoveUnowned(data, PlayerInventory.Instance.ownedUnitInstances))
+                DeckStorage.Save(data);
 
             if (data.slots != null && data.slots.Count > 0)
             {
@@ -385,6 +384,7 @@ namespace Chess.Presentation
                     if (unit == null) continue;
                     if (unit.isQueen && IsQueenAlreadyInDeck()) continue;
                     OwnedUnitInstance inst = FindFreeInstance(entry.unitName);
+                    if (inst == null) continue; // 보유하지 않은 기물은 배치하지 않음
                     BoardCell targetCell = GetCellByFreeIndex(entry.slotIndex);
                     if (targetCell != null)
                     {
@@ -404,6 +404,7 @@ namespace Chess.Presentation
                     UnitDefinition unit = PlayerInventory.Instance.GetDefinition(unitName);
                     if (unit == null) continue;
                     OwnedUnitInstance inst = FindFreeInstance(unitName);
+                    if (inst == null) continue; // 보유하지 않은 기물은 배치하지 않음
                     BoardCell targetCell = GetCellByFreeIndex(freeIndex);
                     if (targetCell != null)
                     {

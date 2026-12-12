@@ -207,7 +207,7 @@ namespace Chess.Presentation
         public void ReceiveSurrender(int surrenderingPlayerID)
         {
             if (surrenderingPlayerID == _localPlayerID) return;  // 자기 자신이 보낸 항복은 무시
-            if (_gameEnded) return;
+            if (_gameEnded) { Debug.Log("[GameManager] 항복 수신했지만 이미 게임 종료 상태 → 무시"); return; }
             _gameEnded = true;
             Debug.Log($"[GameManager] 상대 항복 수신 → 승리");
             enabled = false;
@@ -1167,10 +1167,23 @@ namespace Chess.Presentation
         /// <summary>온라인 게임 종료 시 이벤트 로그를 Firestore gameLogs에 제출.</summary>
         async Task SubmitGameLog(int winnerPlayerID, string endReason = "king")
         {
-            if (!_isOnlineMode) return;
-            if (FirebaseManager.Instance == null || !FirebaseManager.Instance.IsLoggedIn) return;
+            // `_ = SubmitGameLog(...)`로 호출되므로 여기서 난 예외는 아무 데도 안 찍힘 → 직접 잡아서 출력
+            try { await SubmitGameLogInner(winnerPlayerID, endReason); }
+            catch (System.Exception e) { Debug.LogError($"[GameLog] 제출 중 예외: {e}"); }
+        }
 
-            string gameId = NetworkGameBridge.Instance?.SessionId ?? System.Guid.NewGuid().ToString();
+        async Task SubmitGameLogInner(int winnerPlayerID, string endReason)
+        {
+            if (!_isOnlineMode) return;
+            if (FirebaseManager.Instance == null || !FirebaseManager.Instance.IsLoggedIn)
+            {
+                Debug.LogWarning("[GameLog] 제출 생략: 로그인 안 됨");
+                return;
+            }
+
+            string sessionId = NetworkGameBridge.Instance?.SessionId;
+            string gameId = string.IsNullOrEmpty(sessionId) ? System.Guid.NewGuid().ToString() : sessionId;
+            Debug.Log($"[GameLog] 제출 시작 — winner=Player{winnerPlayerID}, reason={endReason}, session={(string.IsNullOrEmpty(sessionId) ? "(없음→임시ID)" : sessionId)}, bridge={(NetworkGameBridge.Instance != null)}");
             string p0uid  = NetworkGameBridge.Instance?.GetPlayerUID(0) ?? "";
             string p1uid  = NetworkGameBridge.Instance?.GetPlayerUID(1) ?? "";
 

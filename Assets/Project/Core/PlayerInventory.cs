@@ -82,16 +82,38 @@ namespace Chess.Core
 
             currency = data.currency;
             gems     = data.gems;
-            ownedUnitInstances.Clear();
+            // 같은 instanceId면 기존 객체를 그대로 두고 값만 갱신한다.
+            // 새 객체로 통째로 바꾸면 팝업·덱빌더가 들고 있던 참조가 옛 객체가 되어
+            // (예: 강화 팝업에서 자기 자신이 재료 후보로 나옴) 비교가 어긋난다.
+            var byId = new Dictionary<string, OwnedUnitInstance>();
+            foreach (var u in ownedUnitInstances)
+                if (u != null && !string.IsNullOrEmpty(u.instanceId)) byId[u.instanceId] = u;
+
+            var next = new List<OwnedUnitInstance>(data.ownedUnits.Count);
             foreach (var entry in data.ownedUnits)
             {
-                ownedUnitInstances.Add(new OwnedUnitInstance(entry.unitName)
+                if (!string.IsNullOrEmpty(entry.instanceId)
+                    && byId.TryGetValue(entry.instanceId, out var existing)
+                    && existing.unitName == entry.unitName)
                 {
-                    instanceId   = entry.instanceId,
-                    enhanceLevel = entry.enhanceLevel,
-                });
+                    existing.enhanceLevel = entry.enhanceLevel;
+                    next.Add(existing);
+                }
+                else
+                {
+                    next.Add(new OwnedUnitInstance(entry.unitName)
+                    {
+                        instanceId   = entry.instanceId,
+                        enhanceLevel = entry.enhanceLevel,
+                    });
+                }
             }
+            ownedUnitInstances.Clear();
+            ownedUnitInstances.AddRange(next);
             RankSystem.SetFromServer(data.rankPoints);
+
+            // 팔았거나 재료로 쓴 기물이 저장된 덱에 남지 않도록 정리
+            if (ownedUnitInstances.Count > 0) DeckStorage.PruneSaved(ownedUnitInstances);
 
             SaveInventoryLocal();
             OnChanged?.Invoke();
