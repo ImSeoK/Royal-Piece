@@ -10,7 +10,9 @@ namespace Chess.Core
 {
     /// <summary>
     /// Photon Fusion 매칭 관리자.
-    /// Normal: AutoHostOrClient 단순 매칭.
+    /// Shared 모드: Photon 클라우드가 방을 유지하고 두 플레이어가 동등하게 참가 (방장 기기가 서버 역할을 하지 않음).
+    /// → 한쪽이 나가도 방이 남아, 남은 쪽은 OnPlayerLeft(상대 이탈)를 확실히 받음.
+    /// Normal: 속성(gameMode)이 일치하는 세션에 무작위 참가, 없으면 생성.
     /// Ranked: 점수 기반 매칭 — 100점 버킷, 1분마다 ±N 확장.
     /// </summary>
     public class PhotonManager : MonoBehaviour, INetworkRunnerCallbacks
@@ -19,11 +21,12 @@ namespace Chess.Core
 
         public event Action OnMatchReady;
         public event Action<string> OnMatchFailed;
-        /// <summary>대전 중 상대가 나감 (호스트: 클라이언트 퇴장 / 클라이언트: 호스트가 정상 종료)</summary>
+        /// <summary>대전 중 상대가 나감 (Shared 모드: 상대의 정상 종료·강제 종료 모두 OnPlayerLeft로 들어옴)</summary>
         public event Action OnOpponentLeft;
-        /// <summary>대전 중 내 연결이 끊김 (타임아웃 등 — 원인이 내 쪽일 수 있음)</summary>
+        /// <summary>대전 중 내 연결이 끊김 (Shared 모드: 내 Photon 클라우드 연결이 끊긴 경우만 해당)</summary>
         public event Action<string> OnConnectionLost;
 
+        /// <summary>Shared 모드의 마스터 클라이언트 여부 (씬 로드 담당일 뿐, 서버 역할은 아님)</summary>
         public bool IsHost { get; private set; }
         public NetworkRunner Runner => _runner;
 
@@ -68,7 +71,7 @@ namespace Chess.Core
 
             var args = new StartGameArgs
             {
-                GameMode          = Fusion.GameMode.AutoHostOrClient,
+                GameMode          = Fusion.GameMode.Shared,
                 PlayerCount       = 2,
                 SceneManager      = _runner.GetComponent<NetworkSceneManagerDefault>(),
                 SessionProperties = props,
@@ -90,7 +93,8 @@ namespace Chess.Core
 
         public void LoadGameScene()
         {
-            if (_runner == null || !_runner.IsServer) return;
+            // Shared: 마스터 클라이언트(씬 권한자)만 씬을 로드하고, 상대는 자동으로 따라옴
+            if (_runner == null || !_runner.IsSceneAuthority) return;
             _runner.LoadScene(SceneRef.FromIndex(4));
         }
 
@@ -119,7 +123,7 @@ namespace Chess.Core
 
         public void OnPlayerJoined(NetworkRunner runner, PlayerRef player)
         {
-            IsHost = runner.IsServer;
+            IsHost = runner.IsSharedModeMasterClient;
             int count = 0;
             foreach (var _ in runner.ActivePlayers) count++;
             Debug.Log($"[Photon] 플레이어 입장 (총 {count}명, IsHost={IsHost})");
@@ -157,10 +161,9 @@ namespace Chess.Core
         public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason)
         {
             Debug.Log($"[Photon] 서버 연결 끊김: {reason}");
-            // ByRemote: 호스트(상대)가 직접 세션을 종료 → 상대 이탈
-            // 그 외(Timeout 등): 내 네트워크 문제일 수 있으므로 연결 끊김으로 처리
-            if (reason == NetDisconnectReason.ByRemote) OnOpponentLeft?.Invoke();
-            else                                        OnConnectionLost?.Invoke(reason.ToString());
+            // Shared 모드: 상대 이탈은 OnPlayerLeft로 따로 들어온다.
+            // 여기로 오는 것은 내 Photon 클라우드 연결이 끊긴 경우 → 내 연결 끊김으로 처리
+            OnConnectionLost?.Invoke(reason.ToString());
         }
 
         public void OnConnectFailed(NetworkRunner runner, NetAddress remoteAddress, NetConnectFailedReason reason)
@@ -177,8 +180,10 @@ namespace Chess.Core
         public async void OnSessionListUpdated(NetworkRunner runner, List<SessionInfo> sessionList)
         {
             if (!_isRanked || _matchReadyFired || _migrating || _tolerance == 0) return;
-            // 호스트로서 대기 중일 때만 탐색 (클라이언트로 이미 세션에 붙었으면 불필요)
-            if (!runner.IsServer) return;
+            // 내 세션에 혼자 대기 중일 때만 탐색 (이미 상대가 들어왔으면 불필요)
+            int players = 0;
+            foreach (var _ in runner.ActivePlayers) players++;
+            if (players > 1) return;
 
             foreach (var session in sessionList)
             {
@@ -212,7 +217,7 @@ namespace Chess.Core
 
             var args = new StartGameArgs
             {
-                GameMode     = Fusion.GameMode.Client,
+                GameMode     = Fusion.GameMode.Shared,
                 SessionName  = sessionName,
                 SceneManager = _runner.GetComponent<NetworkSceneManagerDefault>(),
             };

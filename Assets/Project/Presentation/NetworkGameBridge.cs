@@ -29,7 +29,7 @@ namespace Chess.Presentation
     {
         public static NetworkGameBridge Instance { get; private set; }
 
-        /// <summary>Host=0, Client=1. Spawned() 이후 확정.</summary>
+        /// <summary>먼저 입장한 플레이어=0, 나중=1. Spawned() 이후 확정.</summary>
         public int LocalPlayerID { get; private set; }
 
         /// <summary>세션 이름 (게임 로그 ID로 사용).</summary>
@@ -41,17 +41,26 @@ namespace Chess.Presentation
         PlayerDeck _deck0;
         PlayerDeck _deck1;
         bool _gameStarted;
-        string _deck0Json;  // 클라이언트 재전송용 Host 덱 캐시
+        string _myDeckJson;          // 재전송용 내 덱
+        bool   _opponentHasMyDeck;   // 상대가 내 덱을 받았다고 알려 왔는지
         string _player0UID;
         string _player1UID;
+
+        const float DECK_RESEND_INTERVAL = 1f;   // 상대 확인이 올 때까지 재전송 주기(초)
+        const int   DECK_RESEND_MAX      = 20;   // 최대 재전송 횟수 (약 20초)
 
         // ─── Fusion 생명주기 ──────────────────────────────────────────
 
         public override void Spawned()
         {
             Instance = this;
-            LocalPlayerID = Runner.IsServer ? 0 : 1;
-            Debug.Log($"[Bridge] Spawned LocalPlayerID={LocalPlayerID}");
+            // Shared 모드에는 서버 역할 기기가 없으므로, 먼저 입장한 플레이어(PlayerId가 작은 쪽)를 Player0으로 정함.
+            // 양쪽이 같은 ActivePlayers를 보므로 결과가 항상 일치한다.
+            int minId = int.MaxValue;
+            var ids = new List<int>();
+            foreach (var p in Runner.ActivePlayers) { ids.Add(p.PlayerId); minId = Mathf.Min(minId, p.PlayerId); }
+            LocalPlayerID = Runner.LocalPlayer.PlayerId == minId ? 0 : 1;
+            Debug.Log($"[Bridge] Spawned LocalPlayerID={LocalPlayerID} (내 PlayerId={Runner.LocalPlayer.PlayerId}, 입장 목록=[{string.Join(",", ids)}])");
 
             var myDeck = DeckTransfer.Instance?.Player0Deck;
             if (myDeck == null)
@@ -72,31 +81,73 @@ namespace Chess.Presentation
                 firebaseUID            = Chess.Core.FirebaseManager.Instance?.UID ?? "",
             };
 
-            RPC_SendDeck(LocalPlayerID, JsonUtility.ToJson(data));
+            _myDeckJson = JsonUtility.ToJson(data);
+            // Shared 모드에서는 누가 먼저 씬에 들어올지 정해져 있지 않다.
+            // 상대가 아직 씬에 없으면 RPC는 버려지므로, 상대가 "받았다"고 알려 올 때까지 주기적으로 다시 보낸다.
+            StartCoroutine(SendDeckUntilAcknowledged());
         }
+
+        System.Collections.IEnumerator SendDeckUntilAcknowledged()
+        {
+            for (int i = 0; i < DECK_RESEND_MAX && !_opponentHasMyDeck; i++)
+            {
+                RPC_SendDeck(Runner.LocalPlayer.PlayerId, LocalPlayerID, _myDeckJson, HasOpponentDeck);
+                yield return new WaitForSeconds(DECK_RESEND_INTERVAL);
+            }
+            if (!_opponentHasMyDeck)
+                Debug.LogError("[Bridge] 상대가 덱을 받았다는 확인이 오지 않음 (재전송 한도 초과)");
+        }
+
+        bool HasOpponentDeck => (LocalPlayerID == 0 ? _deck1 : _deck0) != null;
 
         // ─── RPC ──────────────────────────────────────────────────────
 
-        /// <summary>각 플레이어가 자신의 덱을 전체 브로드캐스트.</summary>
+        /// <summary>
+        /// 각 플레이어가 자신의 덱을 전체 브로드캐스트.
+        /// senderPhotonId = 보낸 사람의 Photon PlayerId (내가 보낸 것인지 판별용)
+        /// senderHasOtherDeck = 보낸 쪽이 이미 상대(=받는 쪽) 덱을 갖고 있음 → 받는 쪽은 재전송을 멈춰도 됨.
+        /// </summary>
         [Rpc(RpcSources.All, RpcTargets.All)]
-        public void RPC_SendDeck(int playerID, string deckJson)
+        public void RPC_SendDeck(int senderPhotonId, int playerID, string deckJson, bool senderHasOtherDeck)
         {
-            Debug.Log($"[Bridge] 덱 수신: Player{playerID}");
-            var data = JsonUtility.FromJson<DeckNetworkData>(deckJson);
-            var deck = BuildDeck(data);
-
-            if (playerID == 0) { _deck0 = deck; _deck0Json = deckJson; _player0UID = data.firebaseUID; }
-            else               { _deck1 = deck;                        _player1UID = data.firebaseUID; }
-
-            // Host가 클라이언트 덱을 수신했을 때, 자신의 덱을 재전송
-            // (클라이언트가 늦게 접속해서 최초 RPC를 못 받은 경우 대비)
-            if (playerID == 1 && Runner.IsServer && _deck0Json != null)
+            if (senderPhotonId == Runner.LocalPlayer.PlayerId)
             {
-                Debug.Log("[Bridge] Host → 덱0 재전송 (클라이언트 재접속 대비)");
-                RPC_SendDeck(0, _deck0Json);
+                // 내가 보낸 것: 내 덱 등록만 (재전송 때마다 다시 할 필요 없음)
+                if ((playerID == 0 ? _deck0 : _deck1) == null) StoreDeck(playerID, deckJson);
+                TryStartGame();
+                return;
+            }
+
+            if (playerID == LocalPlayerID)
+            {
+                Debug.LogError($"[Bridge] 플레이어 번호 충돌: 상대(PlayerId={senderPhotonId})도 Player{playerID}로 판단함, 내 PlayerId={Runner.LocalPlayer.PlayerId}");
+                return;
+            }
+
+            bool firstTime = !HasOpponentDeck;
+            if (firstTime)
+            {
+                Debug.Log($"[Bridge] 상대 덱 수신: Player{playerID}");
+                StoreDeck(playerID, deckJson);
+                // 받았다는 사실을 바로 알려 줌 (상대가 재전송을 멈추도록)
+                if (_myDeckJson != null) RPC_SendDeck(Runner.LocalPlayer.PlayerId, LocalPlayerID, _myDeckJson, true);
+            }
+
+            if (senderHasOtherDeck && !_opponentHasMyDeck)
+            {
+                _opponentHasMyDeck = true;
+                Debug.Log("[Bridge] 상대가 내 덱 수신 확인");
             }
 
             TryStartGame();
+        }
+
+        void StoreDeck(int playerID, string deckJson)
+        {
+            var data = JsonUtility.FromJson<DeckNetworkData>(deckJson);
+            var deck = BuildDeck(data);
+            if (playerID == 0) { _deck0 = deck; _player0UID = data.firebaseUID; }
+            else               { _deck1 = deck; _player1UID = data.firebaseUID; }
         }
 
         /// <summary>이동 실행을 전체 브로드캐스트. 자기 자신이 보낸 것은 이미 로컬 실행되었으므로 수신 시 스킵.</summary>
