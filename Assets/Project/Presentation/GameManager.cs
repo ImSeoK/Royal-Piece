@@ -140,6 +140,44 @@ namespace Chess.Presentation
             Chess.Simulation.SkillExecutor.SetRandomSeed(NetworkGameBridge.Instance?.SessionId ?? "");
             Debug.Log($"[GameManager] 온라인 덱 준비 완료 LocalPlayer={localPlayerID} IsFlipped={BoardVisualizer.IsFlipped}");
             InitializeGame();
+            _registerTask = RegisterMatch();
+        }
+
+        // ─── 온라인 경기 등록 / 결과 보고 (서버가 양쪽 등록·보고를 대조) ─────────────
+        Task<ServerApi.Result> _registerTask;
+
+        /// <summary>대전 시작: "이 방(세션)에서 이 상대와 경기한다"를 서버에 등록. 양쪽이 서로를 지목해야 경기로 인정된다.</summary>
+        async Task<ServerApi.Result> RegisterMatch()
+        {
+            try
+            {
+                if (FirebaseManager.Instance == null || !FirebaseManager.Instance.IsServerAvailable)
+                {
+                    Debug.Log("[Match] 경기 등록 생략: 서버 미사용 (ParrelSync 클론 등)");
+                    return null;
+                }
+                string matchId     = NetworkGameBridge.Instance?.SessionId;
+                string opponentUid = NetworkGameBridge.Instance?.GetPlayerUID(1 - _localPlayerID);
+                if (string.IsNullOrEmpty(matchId) || string.IsNullOrEmpty(opponentUid))
+                {
+                    Debug.LogWarning($"[Match] 경기 등록 불가: session='{matchId}', opponent='{opponentUid}'");
+                    return null;
+                }
+                var r = await ServerApi.Call("registerMatch", new Dictionary<string, object>
+                {
+                    { "matchId",     matchId },
+                    { "opponentUid", opponentUid },
+                    { "ranked",      isRankedMode },
+                });
+                if (r.ok) Debug.Log($"[Match] 경기 등록: {matchId} → {r.Str("status")}");
+                else      Debug.LogWarning($"[Match] 경기 등록 실패 ({r.code}): {r.error}");
+                return r;
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"[Match] 경기 등록 중 예외: {e}");
+                return null;
+            }
         }
 
         void OnDestroy()
@@ -157,7 +195,7 @@ namespace Chess.Presentation
             if (!_isOnlineMode || _gameEnded) return;
             if (_waitingForOnlineSetup) { AbortOnlineMatch("상대가 게임 시작 전에 나감"); return; }
             Debug.Log("[GameManager] 상대 이탈 → 기권승 처리");
-            ReceiveSurrender(1 - _localPlayerID);
+            ReceiveSurrender(1 - _localPlayerID, "disconnect");
         }
 
         /// <summary>온라인: 내 연결이 끊김 → 기권패 처리 (끊긴 쪽이 패배). 게임 시작 전이면 매치 취소.</summary>
@@ -204,7 +242,7 @@ namespace Chess.Presentation
         }
 
         /// <summary>온라인 모드: 상대가 항복 RPC를 보냈을 때 호출 → 본인은 승리.</summary>
-        public void ReceiveSurrender(int surrenderingPlayerID)
+        public void ReceiveSurrender(int surrenderingPlayerID, string endReason = "forfeit")
         {
             if (surrenderingPlayerID == _localPlayerID) return;  // 자기 자신이 보낸 항복은 무시
             if (_gameEnded) { Debug.Log("[GameManager] 항복 수신했지만 이미 게임 종료 상태 → 무시"); return; }
@@ -214,7 +252,7 @@ namespace Chess.Presentation
             PlayerPrefs.SetInt("stat_wins",  PlayerPrefs.GetInt("stat_wins",  0) + 1);
             PlayerPrefs.SetInt("stat_total", PlayerPrefs.GetInt("stat_total", 0) + 1);
             PlayerPrefs.Save();
-            _ = SubmitGameLog(_localPlayerID, "forfeit");
+            _ = SubmitGameLog(_localPlayerID, endReason);
             ShowResult(_localPlayerID, isRankedMode);
         }
 
@@ -1164,30 +1202,33 @@ namespace Chess.Presentation
             Debug.LogWarning($"[GameManager] ReceivePassiveTarget: unitId={targetUnitId} 없음");
         }
 
-        /// <summary>온라인 게임 종료 시 이벤트 로그를 Firestore gameLogs에 제출.</summary>
+        /// <summary>온라인 게임 종료: 내가 본 결과를 서버에 보고 (reportMatch). 상대도 각자 보고하고 서버가 대조한다.</summary>
         async Task SubmitGameLog(int winnerPlayerID, string endReason = "king")
         {
             // `_ = SubmitGameLog(...)`로 호출되므로 여기서 난 예외는 아무 데도 안 찍힘 → 직접 잡아서 출력
             try { await SubmitGameLogInner(winnerPlayerID, endReason); }
-            catch (System.Exception e) { Debug.LogError($"[GameLog] 제출 중 예외: {e}"); }
+            catch (System.Exception e) { Debug.LogError($"[Match] 결과 보고 중 예외: {e}"); }
         }
 
         async Task SubmitGameLogInner(int winnerPlayerID, string endReason)
         {
             if (!_isOnlineMode) return;
-            if (FirebaseManager.Instance == null || !FirebaseManager.Instance.IsLoggedIn)
+            if (FirebaseManager.Instance == null || !FirebaseManager.Instance.IsServerAvailable)
             {
-                Debug.LogWarning("[GameLog] 제출 생략: 로그인 안 됨");
+                Debug.Log("[Match] 결과 보고 생략: 서버 미사용 (로그인 안 됨 또는 ParrelSync 클론)");
                 return;
             }
 
-            string sessionId = NetworkGameBridge.Instance?.SessionId;
-            string gameId = string.IsNullOrEmpty(sessionId) ? System.Guid.NewGuid().ToString() : sessionId;
-            Debug.Log($"[GameLog] 제출 시작 — winner=Player{winnerPlayerID}, reason={endReason}, session={(string.IsNullOrEmpty(sessionId) ? "(없음→임시ID)" : sessionId)}, bridge={(NetworkGameBridge.Instance != null)}");
-            string p0uid  = NetworkGameBridge.Instance?.GetPlayerUID(0) ?? "";
-            string p1uid  = NetworkGameBridge.Instance?.GetPlayerUID(1) ?? "";
+            string matchId   = NetworkGameBridge.Instance?.SessionId;
+            string winnerUid = NetworkGameBridge.Instance?.GetPlayerUID(winnerPlayerID);
+            if (string.IsNullOrEmpty(matchId) || string.IsNullOrEmpty(winnerUid))
+            {
+                Debug.LogWarning($"[Match] 결과 보고 불가: session='{matchId}', winner(Player{winnerPlayerID})='{winnerUid}'");
+                return;
+            }
 
-            var events = new List<Dictionary<string, object>>();
+            // 씬이 바뀌기 전에 기록을 먼저 복사
+            var events = new List<object>();
             foreach (var log in _moveLogs)
             {
                 events.Add(new Dictionary<string, object>
@@ -1205,17 +1246,19 @@ namespace Chess.Presentation
                 });
             }
 
-            var data = new Dictionary<string, object>
-            {
-                { "player0uid",     p0uid },
-                { "player1uid",     p1uid },
-                { "winnerPlayerID", winnerPlayerID },
-                { "isRanked",       isRankedMode },
-                { "endReason",      endReason },
-                { "events",         events },
-            };
+            // 등록이 서버에 닿기 전에 보고하면 "등록되지 않은 경기"로 거절됨 → 등록 완료를 먼저 기다림
+            if (_registerTask != null) await _registerTask;
 
-            await FirebaseManager.Instance.SubmitGameLogAsync(gameId, data);
+            Debug.Log($"[Match] 결과 보고 시작 — winner=Player{winnerPlayerID}, reason={endReason}, session={matchId}, events={events.Count}");
+            var r = await ServerApi.Call("reportMatch", new Dictionary<string, object>
+            {
+                { "matchId",   matchId },
+                { "winnerUid", winnerUid },
+                { "endReason", endReason },
+                { "events",    events },
+            });
+            if (r.ok) Debug.Log($"[Match] 결과 보고 완료: {matchId} → {r.Str("status")}");
+            else      Debug.LogWarning($"[Match] 결과 보고 실패 ({r.code}): {r.error}");
         }
 
         void ClearPassiveSkillState()

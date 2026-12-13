@@ -550,31 +550,6 @@ namespace Chess.Core
             }
         }
 
-        // ─── 게임 로그 제출 ────────────────────────────────────────
-
-        public async Task SubmitGameLogAsync(string gameId, Dictionary<string, object> logData)
-        {
-            if (!IsLoggedIn || !IsServerAvailable || string.IsNullOrEmpty(gameId))
-            {
-                Debug.LogWarning($"[Firestore] 게임 로그 제출 생략: loggedIn={IsLoggedIn}, server={IsServerAvailable}, gameId='{gameId}'");
-                return;
-            }
-
-            logData["timestamp"]   = FieldValue.ServerTimestamp;
-            logData["submittedBy"] = UID;
-
-            try
-            {
-                // 양쪽이 모두 제출하므로 먼저 도착한 쪽만 생성됨. 이미 있으면 규칙상 거부 → 정상.
-                await _db.Collection("gameLogs").Document(gameId).SetAsync(logData);
-                Debug.Log($"[Firestore] 게임 로그 제출 완료: {gameId}");
-            }
-            catch (Exception e)
-            {
-                Debug.Log($"[Firestore] 게임 로그 제출 생략 (상대가 먼저 제출했거나 실패): {e.Message}");
-            }
-        }
-
         // ─── 구독 헬퍼 ────────────────────────────────────────────
 
         /// <summary>Firebase 준비 완료(신규 유저) 구독. 이미 준비됐으면 즉시 콜백.</summary>

@@ -6,7 +6,7 @@
  *   src/common.js   유닛 목록(data/units.json), 시간(KST), 랭크 계산
  *   src/userTx.js   유저 문서 트랜잭션 헬퍼
  *   src/economy.js  뽑기 / 강화 / 지정 교환 / 판매
- *   src/match.js    온라인 대전 결과 → 골드·랭크·미션
+ *   src/match.js    온라인 대전: 경기 등록 → 양쪽 결과 보고 대조 → 골드·랭크·미션
  *   src/season.js   주간 랭크 시즌 (월 05:00 KST)
  *   src/player.js   초기화 / 출석 / 미션 / 업적 / 우편함 / AI 보고 / 결제 / 개발용
  *
@@ -38,6 +38,11 @@ exports.claimMail        = player.claimMail;
 exports.purchaseGrant    = player.purchaseGrant;
 exports.devGrant         = player.devGrant;
 
-// 트리거 / 예약
-exports.verifyGameResult  = require("./src/match").verifyGameResult;
+// 온라인 대전
+const match = require("./src/match");
+exports.registerMatch  = match.registerMatch;
+exports.reportMatch    = match.reportMatch;
+
+// 예약
+exports.resolveMatches    = match.resolveMatches;
 exports.weeklySeasonReset = require("./src/season").weeklySeasonReset;

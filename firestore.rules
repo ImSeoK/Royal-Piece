@@ -38,19 +38,15 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // ─── 게임 로그 ──────────────────────────────────────────────
-    // 참가자만, 자기 이름으로만 제출. 검증 결과 필드(verified 등)는 넣을 수 없음.
+    // ─── 대전 기록 ──────────────────────────────────────────────
+    // 옛 대전 기록 (verifyGameResult 시절). 이제 클라이언트는 쓰지 않음 — 보관용으로만 남김
     match /gameLogs/{gameId} {
-      allow create: if signedIn()
-                    && request.resource.data.submittedBy == request.auth.uid
-                    && (request.resource.data.player0uid == request.auth.uid
-                     || request.resource.data.player1uid == request.auth.uid)
-                    && !("verified" in request.resource.data)
-                    && !("result" in request.resource.data);
-      allow read:   if signedIn()
-                    && (resource.data.player0uid == request.auth.uid
-                     || resource.data.player1uid == request.auth.uid);
-      allow update, delete: if false;
+      allow read, write: if false;
+    }
+
+    // 온라인 경기 (registerMatch / reportMatch 서버 함수만 읽고 씀)
+    match /matches/{matchId} {
+      allow read, write: if false;
     }
   }
 }

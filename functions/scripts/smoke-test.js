@@ -114,15 +114,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     console.log("[대전 결과 / 랭크 / 미션]");
     const startA = await user(A), startB = await user(B);
     const events = Array.from({ length: 6 }, (_, i) => ({ eventType: "move", turn: i }));
+    const mdoc = id => db.doc(`matches/${id}`).get().then(s => s.data());
+    // 정상 경기: 양쪽 등록 → 양쪽 보고(일치)
+    async function playMatch(id, winner, opts = {}) {
+        await call(A, "registerMatch", { matchId: id, opponentUid: B, ranked: true });
+        await call(B, "registerMatch", { matchId: id, opponentUid: A, ranked: true });
+        await call(A, "reportMatch", { matchId: id, winnerUid: winner, endReason: "king", events });
+        return call(B, "reportMatch", { matchId: id, winnerUid: opts.bSays || winner, endReason: "king", events });
+    }
     for (let i = 0; i < 3; i++) {
-        const id = `smoke-game-${Date.now()}-${i}`;
-        await db.doc(`gameLogs/${id}`).set({
-            player0uid: A, player1uid: B, winnerPlayerID: 0, isRanked: true, events,
-            submittedBy: A, timestamp: FieldValue.serverTimestamp(),
-        });
-        for (let t = 0; t < 40; t++) { await sleep(250); if ((await db.doc(`gameLogs/${id}`).get()).data().verified !== undefined) break; }
-        const log = (await db.doc(`gameLogs/${id}`).get()).data();
-        ok(log.verified === true, `게임 ${i + 1} 검증 (${JSON.stringify(log.result[A])})`);
+        const r = await playMatch(`smoke-match-${Date.now()}-${i}`, A);
+        ok(r.status === "resolved", `경기 ${i + 1} 양쪽 보고 일치 → 정산 (${JSON.stringify(r.result)})`);
     }
     const a3 = await user(A), b3 = await user(B);
     ok(a3.rankPoints === startA.rankPoints + 45 + 50 + 55, `A 3연승 → +45/+50/+55 = ${a3.rankPoints}`);
@@ -131,6 +133,73 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(a3.currency === startA.currency + 240 && b3.currency === startB.currency + 90, "골드 승 80×3 / 패 30×3");
     ok(a3.daily.games === 3 && a3.daily.wins === 3 && a3.daily.completed && a3.weekly.completeDays === 1, "일일 미션 진행 + 일일 완료일");
 
+    console.log("[대전 검증 — 조작 차단]");
+    const V = "smoke-v-" + Date.now();
+    await call(V, "initPlayer");
+    const v0 = await user(V);
+    // 1) 피해자가 등록하지 않은 가짜 경기: 등록은 pending 에 머묾 → 보고해도 정산 없음
+    const fake = `smoke-fake-${Date.now()}`;
+    const fr = await call(A, "registerMatch", { matchId: fake, opponentUid: V, ranked: true });
+    ok(fr.status === "pending", "상대 미등록 경기는 pending");
+    const frr = await call(A, "reportMatch", { matchId: fake, winnerUid: A, endReason: "king", events });
+    ok(frr.status === "pending" && !frr.result, "pending 경기 보고는 정산 안 됨");
+    await call(A, "devGrant", { runMatchResolver: true, advanceMinutes: 60 });
+    ok((await mdoc(fake)).status === "pending" && (await user(V)).rankPoints === v0.rankPoints, "시간이 지나도 가짜 경기로 피해자 점수 변화 없음");
+    // 2) 등록 안 된 경기 보고 / 참가자 아닌 사람의 보고·등록
+    await expectFail(call(A, "reportMatch", { matchId: `nope-${Date.now()}`, winnerUid: A, events }), "NOT_FOUND", "등록 안 된 경기 보고 거부");
+    await expectFail(call(V, "reportMatch", { matchId: fake, winnerUid: V, events }), "PERMISSION_DENIED", "참가자 아닌 사람의 보고 거부");
+    await expectFail(call(B, "registerMatch", { matchId: fake, opponentUid: A, ranked: true }), "PERMISSION_DENIED", "엉뚱한 사람이 남의 경기에 등록 거부");
+    await expectFail(call(A, "registerMatch", { matchId: "x", opponentUid: A }), "INVALID_ARGUMENT", "자기 자신과 경기 등록 거부");
+    // 3) 랭크 여부 불일치
+    const rk = `smoke-rk-${Date.now()}`;
+    await call(A, "registerMatch", { matchId: rk, opponentUid: B, ranked: true });
+    await expectFail(call(B, "registerMatch", { matchId: rk, opponentUid: A, ranked: false }), "PERMISSION_DENIED", "랭크 여부 불일치 거부");
+    // 4) 양쪽 보고 불일치 → 무효 + 분쟁 기록
+    const beforeD = await user(A);
+    const dr = await playMatch(`smoke-dispute-${Date.now()}`, A, { bSays: B });
+    const afterD = await user(A);
+    ok(dr.status === "disputed" && afterD.rankPoints === beforeD.rankPoints && afterD.currency === beforeD.currency, "보고 불일치 → 무효 (점수·골드 변화 없음)");
+    ok((afterD.stats.disputes || 0) === (beforeD.stats.disputes || 0) + 1, "분쟁 기록 +1");
+    // 5) 같은 보고 두 번 → 중복 무시
+    const dupId = `smoke-dup-${Date.now()}`;
+    await playMatch(dupId, A);
+    const dup = await call(A, "reportMatch", { matchId: dupId, winnerUid: A, endReason: "king", events });
+    ok(dup.duplicate === true, "같은 경기 재보고 무시");
+    // 6) 킹 처치인데 이동이 거의 없음 → 무효
+    const shortId = `smoke-short-${Date.now()}`;
+    await call(A, "registerMatch", { matchId: shortId, opponentUid: B, ranked: true });
+    await call(B, "registerMatch", { matchId: shortId, opponentUid: A, ranked: true });
+    await call(A, "reportMatch", { matchId: shortId, winnerUid: A, endReason: "king", events: [] });
+    const sr = await call(B, "reportMatch", { matchId: shortId, winnerUid: A, endReason: "king", events: [] });
+    ok(sr.status === "void", "이동 없는 킹 처치 보고 → 무효");
+
+    console.log("[대전 — 한쪽만 보고 (상대 강제 종료)]");
+    const sA = await user(A), sB = await user(B);
+    const single = `smoke-single-${Date.now()}`;
+    await call(A, "registerMatch", { matchId: single, opponentUid: B, ranked: true });
+    await call(B, "registerMatch", { matchId: single, opponentUid: A, ranked: true });
+    const s1 = await call(A, "reportMatch", { matchId: single, winnerUid: A, endReason: "disconnect", events: [] });
+    ok(s1.status === "active", "한쪽 보고 직후엔 대기");
+    await call(A, "devGrant", { runMatchResolver: true });
+    ok((await mdoc(single)).status === "active", "대기 시간 전에는 정산 안 함");
+    await call(A, "devGrant", { runMatchResolver: true, advanceMinutes: 11 });
+    const sd = await mdoc(single);
+    ok(sd.status === "resolved" && sd.singleReport === true, "10분 뒤 한쪽 보고로 정산");
+    ok((await user(A)).currency === sA.currency + 80, "보고한 쪽 승리 +80골드");
+    // 늦게 온 반대 보고 → 되돌림 + 분쟁
+    const late = await call(B, "reportMatch", { matchId: single, winnerUid: B, endReason: "king", events });
+    const lA = await user(A), lB = await user(B);
+    ok(late.status === "disputed", "늦게 온 반대 보고 → 분쟁");
+    ok(lA.currency === sA.currency && lA.rankPoints === sA.rankPoints, `정산 되돌림: A 골드·점수 원래대로 (${lA.rankPoints})`);
+    ok(lB.currency === sB.currency && lB.rankPoints === sB.rankPoints, "정산 되돌림: B 골드·점수 원래대로");
+
+    console.log("[대전 — ParrelSync 클론 상대 (에뮬레이터 전용)]");
+    const cl = `smoke-clone-${Date.now()}`;
+    const cr = await call(A, "registerMatch", { matchId: cl, opponentUid: "clone-test-uid-player1", ranked: false });
+    ok(cr.status === "active", "클론 상대는 등록 즉시 성립");
+    const crr = await call(A, "reportMatch", { matchId: cl, winnerUid: A, endReason: "forfeit", events: [] });
+    ok(crr.status === "resolved" && crr.result && crr.result.gold === 80, "클론 상대 보고 즉시 정산");
+
     const m1 = await call(A, "claimMission", { period: "daily", id: "win3" });
     ok(m1.granted.currency === 150, "3승 미션 150골드");
     await expectFail(call(A, "claimMission", { period: "daily", id: "win3" }), "ALREADY_EXISTS", "미션 중복 수령 거부");
@@ -138,9 +207,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
     console.log("[승급 우편 / 우편함]");
     await call(A, "devGrant", { rankPoints: 290 });
-    const id = `smoke-game-${Date.now()}-promo`;
-    await db.doc(`gameLogs/${id}`).set({ player0uid: A, player1uid: B, winnerPlayerID: 0, isRanked: true, events, submittedBy: A, timestamp: FieldValue.serverTimestamp() });
-    for (let t = 0; t < 40; t++) { await sleep(250); if ((await db.doc(`gameLogs/${id}`).get()).data().verified !== undefined) break; }
+    await playMatch(`smoke-promo-${Date.now()}`, A);
     const mails = await db.collection(`users/${A}/mail`).get();
     ok(mails.docs.some(d => d.data().source === "promotion:C"), "첫 C 달성 우편 (200젬)");
     const gemsBefore = (await user(A)).gems;
@@ -175,7 +242,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await rest(A, "PATCH", `users/${A}?updateMask.fieldPaths=email`, { fields: { email: { stringValue: "x@y.z" } } }) === 200, "email은 허용");
     ok(await rest(A, "GET", `users/${B}`) === 403, "남의 문서 읽기 차단");
     ok(await rest(A, "POST", `gameLogs?documentId=fake-${Date.now()}`, { fields: {
-        player0uid: { stringValue: "x" }, player1uid: { stringValue: "y" }, submittedBy: { stringValue: A } } }) === 403, "남의 대전 로그 제출 차단");
+        player0uid: { stringValue: A }, player1uid: { stringValue: B }, submittedBy: { stringValue: A } } }) === 403, "대전 로그 직접 제출 차단");
+    ok(await rest(A, "POST", `matches?documentId=fake-${Date.now()}`, { fields: { status: { stringValue: "resolved" } } }) === 403, "경기 문서 직접 쓰기 차단");
+    ok(await rest(A, "GET", `matches/${single}`) === 403, "경기 문서 직접 읽기 차단");
 
     console.log(`\n결과: ${pass} 통과 / ${failN} 실패`);
     process.exit(failN ? 1 : 0);

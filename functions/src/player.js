@@ -190,6 +190,12 @@ const devGrant = onCall(async req => {
     await requireDev(uid);
     const d = req.data || {};
 
+    if (d.runMatchResolver) {
+        if (!C.IS_EMULATOR) C.fail("permission-denied", "에뮬레이터 전용입니다.");
+        // 시간을 넘겨 "한쪽 보고 대기 시간 경과"를 시뮬레이션
+        return require("./match").runMatchResolver(Date.now() + (d.advanceMinutes || 0) * 60000);
+    }
+
     if (d.runSeasonReset) {
         if (!C.IS_EMULATOR) C.fail("permission-denied", "에뮬레이터 전용입니다.");
         clearConfigCache();
