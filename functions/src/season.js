@@ -13,7 +13,9 @@ const C = require("./common");
 function db() { return admin.firestore(); }
 
 /** 우편 생성 (트랜잭션 안에서 사용 가능) */
-function addMail(tx, uid, cfg, { title, body = "", gems = 0, currency = 0, source = "" }) {
+/** 우편 생성. user(메모리 객체)를 주면 mailPending(안 받은 우편 수)도 올림 → 클라는 이 값이 있을 때만 수령 요청 */
+function addMail(tx, uid, cfg, { title, body = "", gems = 0, currency = 0, source = "" }, user = null) {
+    if (user) user.mailPending = (user.mailPending || 0) + 1;
     const ref = db().collection("users").doc(uid).collection("mail").doc();
     const expires = Date.now() + cfg.mail.expireDays * 86400 * 1000;
     tx.set(ref, {
@@ -53,7 +55,7 @@ function applySeason(tx, uid, user, cfg, now = Date.now()) {
                 body: `${last} 시즌 최종 ${C.divisionName(div)} 달성 보상`,
                 gems: rewardGems,
                 source: `season:${last}`,
-            });
+            }, user);
         }
     }
 
@@ -92,6 +94,7 @@ async function runSeasonReset(now = Date.now()) {
                 const r = applySeason(tx, doc.id, user, cfg, now);
                 tx.update(doc.ref, {
                     rankPoints: user.rankPoints, rankStreak: user.rankStreak, rankSeason: user.rankSeason,
+                    mailPending: user.mailPending || 0,
                 });
                 return r;
             });

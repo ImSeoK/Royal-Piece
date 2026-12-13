@@ -146,22 +146,35 @@ namespace Chess.Presentation
                 gemText.text = PlayerInventory.Instance.gems.ToString("N0");
         }
 
+        // 전적은 서버 기록(stats) 기준: 온라인(정산된 경기) + AI 대전. 기기에 따로 세지 않음
+        static int StatTotal()
+        {
+            var d = Chess.Core.FirebaseManager.Instance?.CachedData;
+            return d == null ? 0 : d.Stat("games") + d.Stat("aiGames");
+        }
+
+        static int StatWins()
+        {
+            var d = Chess.Core.FirebaseManager.Instance?.CachedData;
+            return d == null ? 0 : d.Stat("wins") + d.Stat("aiWins");
+        }
+
         void UpdatePlayerCard()
         {
             if (playerNameText != null)
-                playerNameText.text = PlayerPrefs.GetString("player_name", defaultPlayerName);
+                playerNameText.text = PlayerPrefs.GetString(Chess.Core.FirebaseManager.AccountKey("player_name"), defaultPlayerName);
 
-            int total = PlayerPrefs.GetInt("stat_total", 0);
+            int total = StatTotal();
             if (totalBattleText != null)
                 totalBattleText.text = $"전투 : {total}";
         }
 
         void UpdateWinRate()
         {
-            int total  = PlayerPrefs.GetInt("stat_total",  0);
-            int wins   = PlayerPrefs.GetInt("stat_wins",   0);
-            int losses = PlayerPrefs.GetInt("stat_losses", 0);
-            int draws  = total - wins - losses;
+            int total  = StatTotal();
+            int wins   = StatWins();
+            int losses = Mathf.Max(0, total - wins);
+            int draws  = 0;   // 무승부 없음
 
             float winRate  = total > 0 ? (float)wins   / total : 0f;
             float loseRate = total > 0 ? (float)losses  / total : 0f;
@@ -333,10 +346,11 @@ namespace Chess.Presentation
             Chess.Core.FirebaseManager.Instance.OnLoginSuccess -= OnFirebaseLogin;
             Debug.Log($"[MainMenu] Firebase 로그인 완료: {uid}");
             // player_name이 없으면 UID 앞 8자리를 기본 이름으로 사용
-            if (!PlayerPrefs.HasKey("player_name"))
+            string nameKey = Chess.Core.FirebaseManager.AccountKey("player_name");
+            if (!PlayerPrefs.HasKey(nameKey))
             {
                 string shortId = uid.Length >= 8 ? uid[..8] : uid;
-                PlayerPrefs.SetString("player_name", shortId);
+                PlayerPrefs.SetString(nameKey, shortId);
                 PlayerPrefs.Save();
                 UpdatePlayerCard();
             }
@@ -356,6 +370,8 @@ namespace Chess.Presentation
             UpdateCurrency();
             UpdateDailyBonus();
             UpdateDailyMission();
+            UpdatePlayerCard();
+            UpdateWinRate();
         }
 
         void OnDeckBuilderClicked() => SceneManager.LoadScene("DeckBuilder");
@@ -426,6 +442,7 @@ namespace Chess.Presentation
                     {
                         playerDeck.customUnits.Add(unit);
                         playerDeck.customUnitEnhanceLevels.Add(instances[i].enhanceLevel);
+                        playerDeck.customUnitInstanceIds.Add(instances[i].instanceId);
                         deckUnits.Add(unit);
                     }
                     else

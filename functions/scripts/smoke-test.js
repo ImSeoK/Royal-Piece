@@ -43,6 +43,15 @@ async function expectFail(p, status, msg) {
 const user = async uid => (await db.doc(`users/${uid}`).get()).data();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// 유저의 실제 보유 유닛으로 덱 구성 (클라 MainmenuManager 와 같은 형태). _seen = 상대 화면에 보이는 덱
+const SPECIAL = new Set(require("../data/units.json").filter(x => x.isKing || x.isPawn).map(x => x.unitName));
+async function deckOf(uid, n = 7) {
+    const units = (await user(uid)).ownedUnits.filter(o => !SPECIAL.has(o.unitName)).slice(0, n);
+    return { units: units.map(o => o.instanceId), king: "King", pawn: "Pawn", kingEnhance: 0, pawnEnhance: 0,
+             _seen: units.map(o => ({ unitName: o.unitName, enhanceLevel: o.enhanceLevel || 0 })) };
+}
+const seen = d => ({ units: d._seen, king: d.king, pawn: d.pawn, kingEnhance: d.kingEnhance, pawnEnhance: d.pawnEnhance });
+
 (async () => {
     const A = "smoke-a-" + Date.now(), B = "smoke-b-" + Date.now();
 
@@ -117,10 +126,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const mdoc = id => db.doc(`matches/${id}`).get().then(s => s.data());
     // 정상 경기: 양쪽 등록 → 양쪽 보고(일치)
     async function playMatch(id, winner, opts = {}) {
-        await call(A, "registerMatch", { matchId: id, opponentUid: B, ranked: true });
-        await call(B, "registerMatch", { matchId: id, opponentUid: A, ranked: true });
-        await call(A, "reportMatch", { matchId: id, winnerUid: winner, endReason: "king", events });
-        return call(B, "reportMatch", { matchId: id, winnerUid: opts.bSays || winner, endReason: "king", events });
+        const dA = await deckOf(A), dB = await deckOf(B);
+        await call(A, "registerMatch", { matchId: id, opponentUid: B, ranked: true, deck: dA });
+        await call(B, "registerMatch", { matchId: id, opponentUid: A, ranked: true, deck: dB });
+        await call(A, "reportMatch", { matchId: id, winnerUid: winner, endReason: "king", events, opponentDeck: opts.aSees || seen(dB) });
+        return call(B, "reportMatch", { matchId: id, winnerUid: opts.bSays || winner, endReason: "king", events, opponentDeck: seen(dA) });
     }
     for (let i = 0; i < 3; i++) {
         const r = await playMatch(`smoke-match-${Date.now()}-${i}`, A);
@@ -139,7 +149,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const v0 = await user(V);
     // 1) 피해자가 등록하지 않은 가짜 경기: 등록은 pending 에 머묾 → 보고해도 정산 없음
     const fake = `smoke-fake-${Date.now()}`;
-    const fr = await call(A, "registerMatch", { matchId: fake, opponentUid: V, ranked: true });
+    const fr = await call(A, "registerMatch", { matchId: fake, opponentUid: V, ranked: true, deck: await deckOf(A) });
     ok(fr.status === "pending", "상대 미등록 경기는 pending");
     const frr = await call(A, "reportMatch", { matchId: fake, winnerUid: A, endReason: "king", events });
     ok(frr.status === "pending" && !frr.result, "pending 경기 보고는 정산 안 됨");
@@ -148,12 +158,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     // 2) 등록 안 된 경기 보고 / 참가자 아닌 사람의 보고·등록
     await expectFail(call(A, "reportMatch", { matchId: `nope-${Date.now()}`, winnerUid: A, events }), "NOT_FOUND", "등록 안 된 경기 보고 거부");
     await expectFail(call(V, "reportMatch", { matchId: fake, winnerUid: V, events }), "PERMISSION_DENIED", "참가자 아닌 사람의 보고 거부");
-    await expectFail(call(B, "registerMatch", { matchId: fake, opponentUid: A, ranked: true }), "PERMISSION_DENIED", "엉뚱한 사람이 남의 경기에 등록 거부");
-    await expectFail(call(A, "registerMatch", { matchId: "x", opponentUid: A }), "INVALID_ARGUMENT", "자기 자신과 경기 등록 거부");
+    await expectFail(call(B, "registerMatch", { matchId: fake, opponentUid: A, ranked: true, deck: await deckOf(B) }), "PERMISSION_DENIED", "엉뚱한 사람이 남의 경기에 등록 거부");
+    await expectFail(call(A, "registerMatch", { matchId: "x", opponentUid: A, deck: await deckOf(A) }), "INVALID_ARGUMENT", "자기 자신과 경기 등록 거부");
     // 3) 랭크 여부 불일치
     const rk = `smoke-rk-${Date.now()}`;
-    await call(A, "registerMatch", { matchId: rk, opponentUid: B, ranked: true });
-    await expectFail(call(B, "registerMatch", { matchId: rk, opponentUid: A, ranked: false }), "PERMISSION_DENIED", "랭크 여부 불일치 거부");
+    await call(A, "registerMatch", { matchId: rk, opponentUid: B, ranked: true, deck: await deckOf(A) });
+    await expectFail(call(B, "registerMatch", { matchId: rk, opponentUid: A, ranked: false, deck: await deckOf(B) }), "PERMISSION_DENIED", "랭크 여부 불일치 거부");
     // 4) 양쪽 보고 불일치 → 무효 + 분쟁 기록
     const beforeD = await user(A);
     const dr = await playMatch(`smoke-dispute-${Date.now()}`, A, { bSays: B });
@@ -167,17 +177,38 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(dup.duplicate === true, "같은 경기 재보고 무시");
     // 6) 킹 처치인데 이동이 거의 없음 → 무효
     const shortId = `smoke-short-${Date.now()}`;
-    await call(A, "registerMatch", { matchId: shortId, opponentUid: B, ranked: true });
-    await call(B, "registerMatch", { matchId: shortId, opponentUid: A, ranked: true });
+    await call(A, "registerMatch", { matchId: shortId, opponentUid: B, ranked: true, deck: await deckOf(A) });
+    await call(B, "registerMatch", { matchId: shortId, opponentUid: A, ranked: true, deck: await deckOf(B) });
     await call(A, "reportMatch", { matchId: shortId, winnerUid: A, endReason: "king", events: [] });
     const sr = await call(B, "reportMatch", { matchId: shortId, winnerUid: A, endReason: "king", events: [] });
     ok(sr.status === "void", "이동 없는 킹 처치 보고 → 무효");
 
+    console.log("[덱 검증]");
+    const dk = () => `smoke-deck-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const good = await deckOf(A);
+    const vInst = (await user(V)).ownedUnits[0].instanceId;
+    await expectFail(call(A, "registerMatch", { matchId: dk(), opponentUid: B, ranked: true }), "PERMISSION_DENIED", "덱 없이 등록 거부");
+    await expectFail(call(A, "registerMatch", { matchId: dk(), opponentUid: B, ranked: true, deck: { ...good, units: [...good.units.slice(1), "no-such-instance"] } }), "PERMISSION_DENIED", "없는 유닛 거부");
+    await expectFail(call(A, "registerMatch", { matchId: dk(), opponentUid: B, ranked: true, deck: { ...good, units: [...good.units.slice(1), vInst] } }), "PERMISSION_DENIED", "남의 유닛 거부");
+    await expectFail(call(A, "registerMatch", { matchId: dk(), opponentUid: B, ranked: true, deck: { ...good, units: [good.units[0], good.units[0]] } }), "PERMISSION_DENIED", "같은 유닛 두 번 거부");
+    await expectFail(call(A, "registerMatch", { matchId: dk(), opponentUid: B, ranked: true, deck: await deckOf(A, 8) }), "PERMISSION_DENIED", "8개 덱 거부");
+    await expectFail(call(A, "registerMatch", { matchId: dk(), opponentUid: B, ranked: true, deck: { ...good, kingEnhance: 5 } }), "PERMISSION_DENIED", "킹 강화 레벨 조작 거부");
+    await expectFail(call(A, "registerMatch", { matchId: dk(), opponentUid: B, ranked: true, deck: { ...good, pawn: "King" } }), "PERMISSION_DENIED", "폰 자리에 킹 거부");
+    ok((await call(A, "registerMatch", { matchId: dk(), opponentUid: B, ranked: true, deck: good })).status === "pending", "보유 유닛 덱은 등록 통과");
+    // A가 대전에서 본 B의 덱이 B가 등록한 덱과 다름 → 무효
+    const beforeM = await user(A);
+    const fakeSeen = { ...seen(await deckOf(B)) };
+    fakeSeen.units = fakeSeen.units.map((u, i) => i === 0 ? { ...u, enhanceLevel: 9 } : u);
+    const mm = await playMatch(`smoke-deckmis-${Date.now()}`, B, { aSees: fakeSeen });
+    const afterM = await user(A);
+    ok(mm.status === "void" && afterM.rankPoints === beforeM.rankPoints, "대전에서 본 상대 덱이 등록된 덱과 다름 → 무효");
+    ok((afterM.stats.disputes || 0) === (beforeM.stats.disputes || 0) + 1, "덱 불일치 분쟁 기록 +1");
+
     console.log("[대전 — 한쪽만 보고 (상대 강제 종료)]");
     const sA = await user(A), sB = await user(B);
     const single = `smoke-single-${Date.now()}`;
-    await call(A, "registerMatch", { matchId: single, opponentUid: B, ranked: true });
-    await call(B, "registerMatch", { matchId: single, opponentUid: A, ranked: true });
+    await call(A, "registerMatch", { matchId: single, opponentUid: B, ranked: true, deck: await deckOf(A) });
+    await call(B, "registerMatch", { matchId: single, opponentUid: A, ranked: true, deck: await deckOf(B) });
     const s1 = await call(A, "reportMatch", { matchId: single, winnerUid: A, endReason: "disconnect", events: [] });
     ok(s1.status === "active", "한쪽 보고 직후엔 대기");
     await call(A, "devGrant", { runMatchResolver: true });
@@ -195,7 +226,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
     console.log("[대전 — ParrelSync 클론 상대 (에뮬레이터 전용)]");
     const cl = `smoke-clone-${Date.now()}`;
-    const cr = await call(A, "registerMatch", { matchId: cl, opponentUid: "clone-test-uid-player1", ranked: false });
+    const cr = await call(A, "registerMatch", { matchId: cl, opponentUid: "clone-test-uid-player1", ranked: false, deck: await deckOf(A) });
     ok(cr.status === "active", "클론 상대는 등록 즉시 성립");
     const crr = await call(A, "reportMatch", { matchId: cl, winnerUid: A, endReason: "forfeit", events: [] });
     ok(crr.status === "resolved" && crr.result && crr.result.gold === 80, "클론 상대 보고 즉시 정산");
@@ -210,9 +241,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await playMatch(`smoke-promo-${Date.now()}`, A);
     const mails = await db.collection(`users/${A}/mail`).get();
     ok(mails.docs.some(d => d.data().source === "promotion:C"), "첫 C 달성 우편 (200젬)");
+    ok((await user(A)).mailPending === 1, "안 받은 우편 수 표시 (mailPending 1)");
     const gemsBefore = (await user(A)).gems;
     const cm = await call(A, "claimMail");
     ok(cm.granted.gems === 200 && cm.gems === gemsBefore + 200, "우편 전체 수령 +200젬");
+    ok((await user(A)).mailPending === 0, "수령 후 mailPending 0");
 
     console.log("[AI 보고 / 업적]");
     for (let i = 0; i < 10; i++) await call(A, "reportAiGame", { won: true });
@@ -231,6 +264,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(afterSeason.rankPoints === 900 && afterSeason.rankStreak === 0, `S → A3 (900), 연승 초기화 (${afterSeason.rankPoints})`);
     const seasonMail = (await db.collection(`users/${A}/mail`).where("claimed", "==", false).get()).docs.map(d => d.data());
     ok(seasonMail.some(m => m.gems === 3000), "S 주간 보상 3000젬 우편");
+    ok(afterSeason.mailPending === 1, "시즌 보상 우편도 mailPending 반영");
     ok(afterSeason.rankSeason > beforeSeason.rankSeason, "시즌 키 갱신");
 
     console.log("[보안 규칙 — 클라이언트 직접 쓰기]");

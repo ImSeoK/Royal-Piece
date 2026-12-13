@@ -49,7 +49,9 @@ namespace Chess.Core
             }
         }
 
-        private const string SAVE_KEY = "PlayerInventory";
+        // 오프라인 표시용 캐시 — 계정별 키 (예전 공용 키 "PlayerInventory"는 로드 때 삭제)
+        private const string LEGACY_SAVE_KEY = "PlayerInventory";
+        static string SAVE_KEY => FirebaseManager.AccountKey(LEGACY_SAVE_KEY);
 
         void Awake()
         {
@@ -244,6 +246,7 @@ namespace Chess.Core
         public void LoadInventory()
         {
             // 시작 재화·유닛은 서버(initPlayer)가 지급. 캐시가 없으면 서버 로드 전까지 빈 상태.
+            if (PlayerPrefs.HasKey(LEGACY_SAVE_KEY) && SAVE_KEY != LEGACY_SAVE_KEY) PlayerPrefs.DeleteKey(LEGACY_SAVE_KEY);
             if (!PlayerPrefs.HasKey(SAVE_KEY)) return;
             string json = PlayerPrefs.GetString(SAVE_KEY);
             PlayerInventoryData data = JsonUtility.FromJson<PlayerInventoryData>(json);

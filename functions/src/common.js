@@ -76,6 +76,7 @@ function defaultServerFields(cfg) {
         weekly: { key: "", games: 0, wins: 0, completeDays: 0, rankedGames: 0, claimed: [] },
         attendance: { totalDays: 0, lastKey: "" },
         achievementsClaimed: [],
+        mailPending: 0,     // 안 받은 우편 수 (클라가 0이 아니면 claimMail 호출)
     };
 }
 

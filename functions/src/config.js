@@ -43,6 +43,7 @@ const DEFAULTS = {
         dailyRewardCap: 60,     // 하루 보상 지급 판수 상한 (어뷰징 완화)
         singleReportWaitMinutes: 10,  // 한쪽만 보고한 경기를 그 보고로 정산하기까지 대기
         abandonHours: 6,              // 보고 없이 방치된 경기 정리
+        deckMaxUnits: 7,              // 덱 자유 슬롯 수 (킹·폰 제외)
     },
 
     rank: {

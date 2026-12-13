@@ -15,14 +15,14 @@ namespace Chess.Core
         public static void SetFromServer(int pts)
         {
             _serverPoints = pts;
-            PlayerPrefs.SetInt("rank_points", pts);
+            PlayerPrefs.SetInt(FirebaseManager.AccountKey("rank_points"), pts);
             PlayerPrefs.Save();
         }
 
         public static int GetPoints()
         {
             if (_serverPoints >= 0) return _serverPoints;
-            return PlayerPrefs.GetInt("rank_points", 0);
+            return PlayerPrefs.GetInt(FirebaseManager.AccountKey("rank_points"), 0);
         }
 
         /// <summary>현재 연승 수 (서버 값)</summary>

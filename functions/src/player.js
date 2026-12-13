@@ -150,6 +150,8 @@ const claimMail = onCall(async req => {
             sink.set(d.ref, { claimed: true, claimedAt: FieldValue.serverTimestamp() }, { merge: true });
         }
         if (mailId && claimed.length === 0) C.fail("failed-precondition", "받을 수 없는 우편입니다.");
+        // 전체 수령이면 남은 우편 없음(100통 넘게 쌓였으면 1로 남겨 다음에 한 번 더). 한 통 수령이면 그만큼 감소
+        user.mailPending = mailId ? Math.max(0, (user.mailPending || 0) - claimed.length) : (docs.length >= 100 ? 1 : 0);
         grant(user, { gems, currency });
         return { claimed, granted: { gems, currency }, ...summary(user) };
     });

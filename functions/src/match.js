@@ -9,7 +9,8 @@
  *          그 뒤 늦게 온 상대 보고가 다르면 정산을 되돌리고 분쟁 처리
  *   ③ resolveMatches: 10분마다 한쪽 보고만 남은 경기 정산, 오래 방치된 경기 정리
  *
- * 막는 것: 경기 없이 가짜 결과 제출, 남의 uid를 상대로 적어 점수 깎기, 먼저 보낸 쪽이 이기는 구조
+ * 막는 것: 경기 없이 가짜 결과 제출, 남의 uid를 상대로 적어 점수 깎기, 먼저 보낸 쪽이 이기는 구조,
+ *          보유하지 않은 유닛으로 덱 등록(등록 거부), 등록과 다른 덱으로 대전(상대가 본 덱과 대조 → 무효)
  * 못 막는 것: 메모리 조작으로 실제 전투를 이기는 것 → 서버 재시뮬레이션(Phase 4)
  * 클라이언트는 matches 를 직접 읽고 쓸 수 없음 (rules). 경기 기록은 서버만 남긴다.
  */
@@ -77,7 +78,7 @@ function applyRank(user, cfg, won, sink, uid) {
         user.rankBestDivision = div;
         const gems = rank.firstPromotionGems[letter];
         if (letter !== prevLetter && gems) {
-            addMail(sink, uid, cfg, { title: `첫 ${letter} 랭크 달성`, gems, source: `promotion:${letter}` });
+            addMail(sink, uid, cfg, { title: `첫 ${letter} 랭크 달성`, gems, source: `promotion:${letter}` }, user);
         }
     }
     return delta;
@@ -167,6 +168,11 @@ function decide(players, reports, match, cfg, sink) {
         return { status: "disputed", reason: "winner_conflict", resolvedAt: now };
     }
     const real = all.filter(r => !r.clone);
+    // 실제로 본 상대 덱이 상대가 서버에 등록한 덱과 다름 → 등록하지 않은 덱으로 싸운 경기
+    if (real.some(r => r.opponentDeck === "mismatch")) {
+        addDispute(players);
+        return { status: "void", reason: "deck_mismatch", resolvedAt: now };
+    }
     const problems = real.map(r => reportProblem(r, cfg.match));
     if (problems.every(Boolean)) return { status: "void", reason: problems[0], resolvedAt: now };
 
@@ -180,8 +186,60 @@ function flush(tx, players, writes) {
     for (const p of players) if (p.user) tx.set(p.ref, pickServerFields(p.user), { merge: true });
 }
 
+// ─── 덱 검증 ───────────────────────────────────────────────────
+
+/** 덱을 비교용 문자열로: 순서와 무관하게 "이름:강화" 목록 + 킹·폰 */
+function deckSig(units, king, kingLv, pawn, pawnLv) {
+    const list = units.map(u => `${u.unitName}:${u.enhanceLevel | 0}`).sort();
+    return `${list.join(",")}|K=${king}:${kingLv | 0}|P=${pawn}:${pawnLv | 0}`;
+}
+
+/** 킹·폰의 강화 레벨: 그 유닛을 보유하고 있으면 가장 높은 강화, 아니면 0 (클라 DeckStorage.PickInstances 와 같은 규칙) */
+function bestLevel(owned, name) {
+    let lv = 0;
+    for (const o of owned) if (o && o.unitName === name) lv = Math.max(lv, o.enhanceLevel | 0);
+    return lv;
+}
+
+/**
+ * 등록하려는 덱이 실제 보유 유닛으로 구성됐는지 검사 → 서버가 확정한 덱 서명 반환.
+ * deck: { units: [instanceId…], king, pawn, kingEnhance, pawnEnhance }
+ */
+function verifyDeck(user, deck, cfg) {
+    const bad = msg => C.fail("permission-denied", `덱 검증 실패: ${msg}`);
+    if (!deck || typeof deck !== "object" || !Array.isArray(deck.units)) bad("덱 정보가 없습니다.");
+    const ids = deck.units;
+    if (ids.length < 1 || ids.length > cfg.match.deckMaxUnits) bad(`유닛 수가 올바르지 않습니다 (${ids.length}).`);
+    if (new Set(ids).size !== ids.length) bad("같은 유닛을 두 번 넣었습니다.");
+
+    const owned = user.ownedUnits || [];
+    const byId = new Map(owned.map(o => [o.instanceId, o]));
+    const units = ids.map(id => {
+        const inst = typeof id === "string" && byId.get(id);
+        if (!inst) bad("보유하지 않은 유닛이 있습니다.");
+        const def = C.getUnit(inst.unitName);
+        if (!def || def.isKing || def.isPawn) bad(`덱에 넣을 수 없는 유닛입니다 (${inst.unitName}).`);
+        return { unitName: inst.unitName, enhanceLevel: inst.enhanceLevel | 0 };
+    });
+
+    const king = C.getUnit(deck.king), pawn = C.getUnit(deck.pawn);
+    if (!king || !king.isKing) bad("킹이 올바르지 않습니다.");
+    if (!pawn || !pawn.isPawn) bad("폰이 올바르지 않습니다.");
+    const kingLv = bestLevel(owned, deck.king), pawnLv = bestLevel(owned, deck.pawn);
+    if ((deck.kingEnhance | 0) !== kingLv || (deck.pawnEnhance | 0) !== pawnLv) bad("킹·폰 강화 레벨이 올바르지 않습니다.");
+
+    return deckSig(units, deck.king, kingLv, deck.pawn, pawnLv);
+}
+
+/** 상대가 대전에서 실제로 쓴 덱(Photon으로 받은 것) → 서명. opponentDeck: { units:[{unitName,enhanceLevel}], king, pawn, kingEnhance, pawnEnhance } */
+function seenDeckSig(d) {
+    if (!d || typeof d !== "object" || !Array.isArray(d.units)) return null;
+    const units = d.units.slice(0, 20).map(u => ({ unitName: String(u && u.unitName), enhanceLevel: u && u.enhanceLevel }));
+    return deckSig(units, String(d.king), d.kingEnhance, String(d.pawn), d.pawnEnhance);
+}
+
 // ─── ① 경기 등록 ───────────────────────────────────────────────
-/** data: { matchId, opponentUid, ranked } */
+/** data: { matchId, opponentUid, ranked, deck } — deck 은 verifyDeck 참고 */
 const registerMatch = onCall(async req => {
     const uid = C.requireAuth(req);
     const d = req.data || {};
@@ -189,12 +247,17 @@ const registerMatch = onCall(async req => {
     const ranked = !!d.ranked;
     if (!validId(matchId) || !validId(opponentUid)) C.fail("invalid-argument", "경기 정보가 올바르지 않습니다.");
     if (opponentUid === uid) C.fail("invalid-argument", "자기 자신과는 경기할 수 없습니다.");
+    const cfg = await getConfig();
 
     return admin.firestore().runTransaction(async tx => {
         const ref  = matchRef(matchId);
         const snap = await tx.get(ref);
+        const uSnap = await tx.get(admin.firestore().collection("users").doc(uid));
+        if (!uSnap.exists) C.fail("failed-precondition", "플레이어 데이터가 초기화되지 않았습니다.");
         const now  = Timestamp.now();
-        const me   = { opponent: opponentUid, ranked, at: now };
+        // 재호출이면 덱 검사 없이 기존 상태 반환
+        if (snap.exists && snap.data().players && snap.data().players[uid]) return { status: snap.data().status };
+        const me   = { opponent: opponentUid, ranked, at: now, deckSig: verifyDeck(uSnap.data(), d.deck, cfg) };
 
         if (!snap.exists) {
             const doc = { status: "pending", ranked, uids: [uid], players: { [uid]: me }, reports: {}, createdAt: now };
@@ -209,7 +272,6 @@ const registerMatch = onCall(async req => {
         }
 
         const m = snap.data();
-        if (m.players && m.players[uid]) return { status: m.status };          // 재호출
         if (m.status !== "pending" || m.uids.length !== 1) C.fail("failed-precondition", "이미 시작했거나 끝난 경기입니다.");
 
         const otherUid = m.uids[0];
@@ -228,7 +290,7 @@ const registerMatch = onCall(async req => {
 });
 
 // ─── ② 결과 보고 ───────────────────────────────────────────────
-/** data: { matchId, winnerUid, endReason: king|forfeit|disconnect, events: [...] } */
+/** data: { matchId, winnerUid, endReason: king|forfeit|disconnect, events: [...], opponentDeck: 대전에서 받은 상대 덱 } */
 const reportMatch = onCall(async req => {
     const uid = C.requireAuth(req);
     const d = req.data || {};
@@ -250,8 +312,12 @@ const reportMatch = onCall(async req => {
         if (reports[uid] && !reports[uid].clone) return { status: match.status, duplicate: true };
 
         const now = Timestamp.now();
-        reports[uid] = { winner: winnerUid, endReason, events, at: now };
         const otherUid = match.uids.find(u => u !== uid);
+        // 내가 본 상대 덱 vs 상대가 등록한 덱 (클론 상대·덱 미전송은 판정 안 함)
+        const otherSig = otherUid && match.players[otherUid] && match.players[otherUid].deckSig;
+        const seenSig  = seenDeckSig(d.opponentDeck);
+        const opponentDeck = !otherSig || !seenSig ? "unknown" : (otherSig === seenSig ? "ok" : "mismatch");
+        reports[uid] = { winner: winnerUid, endReason, events, opponentDeck, at: now };
         if (otherUid && isCloneTest(otherUid))
             reports[otherUid] = { winner: winnerUid, endReason, events: [], at: now, clone: true };
 

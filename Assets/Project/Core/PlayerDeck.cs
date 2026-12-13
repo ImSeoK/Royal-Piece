@@ -28,6 +28,9 @@ namespace Chess.Core
         public int kingEnhanceLevel = 0;
         public int pawnEnhanceLevel = 0;
 
+        // 서버 덱 검증용: customUnits 와 같은 순서의 보유 인스턴스 id (온라인 대전 등록 때 전송). 내 덱에만 있음
+        [HideInInspector] public List<string> customUnitInstanceIds = new List<string>();
+
         [Header("덱 규칙")]
         public int maxCustomUnits = 7;
         public int fixedPawns = 8;

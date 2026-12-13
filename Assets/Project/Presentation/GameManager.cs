@@ -139,12 +139,42 @@ namespace Chess.Presentation
             // 양쪽이 같은 세션 이름으로 시드 → 무작위 대상 스킬 결과 동기화
             Chess.Simulation.SkillExecutor.SetRandomSeed(NetworkGameBridge.Instance?.SessionId ?? "");
             Debug.Log($"[GameManager] 온라인 덱 준비 완료 LocalPlayer={localPlayerID} IsFlipped={BoardVisualizer.IsFlipped}");
+            // 상대 덱은 게임 시작 전에 받은 그대로 기록 (결과 보고 때 서버가 상대가 등록한 덱과 대조)
+            _opponentDeckSeen = DeckToServer(localPlayerID == 0 ? p1Deck : p0Deck, null);
             InitializeGame();
             _registerTask = RegisterMatch();
         }
 
         // ─── 온라인 경기 등록 / 결과 보고 (서버가 양쪽 등록·보고를 대조) ─────────────
         Task<ServerApi.Result> _registerTask;
+        Dictionary<string, object> _opponentDeckSeen;
+
+        /// <summary>
+        /// 덱 → 서버 전송 형태. instanceIds 를 주면 내 덱(등록용: 보유 인스턴스 id), 없으면 상대 덱(보고용: 이름·강화 레벨).
+        /// 서버 match.js verifyDeck / seenDeckSig 와 같은 형태.
+        /// </summary>
+        static Dictionary<string, object> DeckToServer(PlayerDeck deck, List<string> instanceIds)
+        {
+            if (deck == null) return null;
+            var units = new List<object>();
+            if (instanceIds != null)
+                foreach (var id in instanceIds) units.Add(id);
+            else
+                for (int i = 0; i < deck.customUnits.Count; i++)
+                    units.Add(new Dictionary<string, object>
+                    {
+                        { "unitName",     deck.customUnits[i] != null ? deck.customUnits[i].unitName : "" },
+                        { "enhanceLevel", i < deck.customUnitEnhanceLevels.Count ? deck.customUnitEnhanceLevels[i] : 0 },
+                    });
+            return new Dictionary<string, object>
+            {
+                { "units",       units },
+                { "king",        deck.king != null ? deck.king.unitName : "" },
+                { "pawn",        deck.pawn != null ? deck.pawn.unitName : "" },
+                { "kingEnhance", deck.kingEnhanceLevel },
+                { "pawnEnhance", deck.pawnEnhanceLevel },
+            };
+        }
 
         /// <summary>대전 시작: "이 방(세션)에서 이 상대와 경기한다"를 서버에 등록. 양쪽이 서로를 지목해야 경기로 인정된다.</summary>
         async Task<ServerApi.Result> RegisterMatch()
@@ -163,11 +193,14 @@ namespace Chess.Presentation
                     Debug.LogWarning($"[Match] 경기 등록 불가: session='{matchId}', opponent='{opponentUid}'");
                     return null;
                 }
+                // 내 덱: 메인메뉴가 보유 인스턴스로 구성한 원본 (서버가 실제 보유 여부 확인)
+                var myDeck = DeckTransfer.Instance?.Player0Deck;
                 var r = await ServerApi.Call("registerMatch", new Dictionary<string, object>
                 {
                     { "matchId",     matchId },
                     { "opponentUid", opponentUid },
                     { "ranked",      isRankedMode },
+                    { "deck",        DeckToServer(myDeck, myDeck?.customUnitInstanceIds) },
                 });
                 if (r.ok) Debug.Log($"[Match] 경기 등록: {matchId} → {r.Str("status")}");
                 else      Debug.LogWarning($"[Match] 경기 등록 실패 ({r.code}): {r.error}");
@@ -230,10 +263,7 @@ namespace Chess.Presentation
             enabled = false;
 
             int opponentID = 1 - _localPlayerID;  // 항복자 기준 상대 = 승자
-
-            PlayerPrefs.SetInt("stat_losses", PlayerPrefs.GetInt("stat_losses", 0) + 1);
-            PlayerPrefs.SetInt("stat_total",  PlayerPrefs.GetInt("stat_total",  0) + 1);
-            PlayerPrefs.Save();
+            // 전적은 서버가 기록 (온라인: 경기 정산, AI: reportAiGame) — 메인메뉴는 서버 stats 를 표시
 
             // 보상은 서버가 대전 로그를 검증한 뒤 지급 — 여기는 예상값 표시만
             if (!_isOnlineMode) DailySystem.Instance?.ReportAiGame(false);
@@ -249,9 +279,6 @@ namespace Chess.Presentation
             _gameEnded = true;
             Debug.Log($"[GameManager] 상대 항복 수신 → 승리");
             enabled = false;
-            PlayerPrefs.SetInt("stat_wins",  PlayerPrefs.GetInt("stat_wins",  0) + 1);
-            PlayerPrefs.SetInt("stat_total", PlayerPrefs.GetInt("stat_total", 0) + 1);
-            PlayerPrefs.Save();
             _ = SubmitGameLog(_localPlayerID, endReason);
             ShowResult(_localPlayerID, isRankedMode);
         }
@@ -1254,8 +1281,9 @@ namespace Chess.Presentation
             {
                 { "matchId",   matchId },
                 { "winnerUid", winnerUid },
-                { "endReason", endReason },
-                { "events",    events },
+                { "endReason",    endReason },
+                { "events",       events },
+                { "opponentDeck", _opponentDeckSeen },
             });
             if (r.ok) Debug.Log($"[Match] 결과 보고 완료: {matchId} → {r.Str("status")}");
             else      Debug.LogWarning($"[Match] 결과 보고 실패 ({r.code}): {r.error}");
@@ -1406,24 +1434,9 @@ namespace Chess.Presentation
             // 보상(골드·랭크·미션)은 서버가 지급 — 온라인은 대전 로그 제출, AI는 업적 진행 보고만
             bool localWin    = winnerID == _localPlayerID;
 
-            // 전적 누적 저장 (관전 모드 제외)
-            if (!turnManager.IsSpectatorMode)
-            {
-                int savedWins   = PlayerPrefs.GetInt("stat_wins",   0);
-                int savedLosses = PlayerPrefs.GetInt("stat_losses", 0);
-                int savedTotal  = PlayerPrefs.GetInt("stat_total",  0);
-
-                if (localWin) savedWins++;
-                else savedLosses++;
-                savedTotal++;
-
-                PlayerPrefs.SetInt("stat_wins",   savedWins);
-                PlayerPrefs.SetInt("stat_losses", savedLosses);
-                PlayerPrefs.SetInt("stat_total",  savedTotal);
-                PlayerPrefs.Save();
-
-                if (!_isOnlineMode) DailySystem.Instance?.ReportAiGame(localWin);
-            }
+            // 전적은 서버가 기록 (관전 모드 제외). 온라인은 경기 정산, AI는 여기서 보고
+            if (!turnManager.IsSpectatorMode && !_isOnlineMode)
+                DailySystem.Instance?.ReportAiGame(localWin);
 
             if (turnManager.IsSpectatorMode && completedMatches < spectatorMatchCount)
             {

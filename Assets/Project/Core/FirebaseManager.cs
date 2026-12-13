@@ -29,6 +29,7 @@ namespace Chess.Core
         public PeriodState daily  = new PeriodState();
         public PeriodState weekly = new PeriodState();
         public int attendanceDays;
+        public int mailPending;     // 안 받은 우편 수 (서버가 우편 생성·수령 때 갱신)
         public Dictionary<string, int> stats = new Dictionary<string, int>();
         public List<string> achievementsClaimed = new List<string>();
         public string email = "";
@@ -472,6 +473,7 @@ namespace Chess.Core
                 rankStreak       = GetInt(dict, "rankStreak"),
                 rankBestDivision = GetInt(dict, "rankBestDivision"),
                 pity             = GetInt(dict, "pity"),
+                mailPending      = GetInt(dict, "mailPending"),
                 email            = dict.TryGetValue("email", out var em) ? em?.ToString() ?? "" : "",
                 daily            = ParsePeriod(dict, "daily"),
                 weekly           = ParsePeriod(dict, "weekly"),
@@ -588,6 +590,18 @@ namespace Chess.Core
         }
 
         public static string GetCachedUID() => PlayerPrefs.GetString("firebase_uid", "");
+
+        /// <summary>
+        /// 기기 저장값(PlayerPrefs) 키를 계정별로: "{baseKey}_{uid}". 로그인 전이면 마지막 로그인 계정 uid 사용.
+        /// 한 기기에서 계정을 바꿔도 다른 계정의 캐시·이름이 섞이지 않게 함.
+        /// ParrelSync 클론은 서버 데이터가 없어서 원본 계정(같은 PC 저장소)의 캐시를 빌려 씀 — 에디터 테스트 전용.
+        /// </summary>
+        public static string AccountKey(string baseKey)
+        {
+            string uid = Instance != null ? Instance.UID : null;
+            if (string.IsNullOrEmpty(uid) || uid.StartsWith("clone-test-")) uid = GetCachedUID();
+            return string.IsNullOrEmpty(uid) ? baseKey : $"{baseKey}_{uid}";
+        }
 
         /// <summary>현재 세션 로그아웃. 로컬 캐시도 초기화.</summary>
         public void SignOut()
