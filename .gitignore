@@ -97,3 +97,6 @@ functions/node_modules/
 /[Aa]ssets/GeneratedLocalRepo.meta
 # Unity 빌드 임시 폴더
 /.utmp/
+
+# 작업용 캡처·참고 자료 (저장소에 올리지 않음)
+/Pictures/

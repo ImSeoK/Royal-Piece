@@ -157,10 +157,10 @@ RectTransform:
   - {fileID: 1313539910}
   m_Father: {fileID: 356987929}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.05, y: 0.08}
-  m_AnchorMax: {x: 0.95, y: 0.92}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 972, y: 1612.8}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &149177
 MonoBehaviour:
@@ -6135,7 +6135,7 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 499367458}
-  m_Father: {fileID: 1218255955}
+  m_Father: {fileID: 964760019}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
@@ -6748,10 +6748,10 @@ RectTransform:
   - {fileID: 356494208}
   m_Father: {fileID: 883722353}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.05, y: 0.08}
-  m_AnchorMax: {x: 0.95, y: 0.92}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 972, y: 1612.8}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &786747512
 MonoBehaviour:
@@ -8458,6 +8458,31 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 952604326}
   m_CullTransparentMesh: 1
+--- !u!224 &964760019
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1439587333}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1053875284}
+  - {fileID: 2079822739}
+  - {fileID: 2008439438}
+  - {fileID: 2139642967}
+  - {fileID: 695880536}
+  - {fileID: 1388189500}
+  m_Father: {fileID: 1218255955}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: -5}
+  m_SizeDelta: {x: 0, y: -10}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &974272241
 GameObject:
   m_ObjectHideFlags: 0
@@ -8840,7 +8865,7 @@ RectTransform:
   - {fileID: 1138607109}
   - {fileID: 1260967934}
   - {fileID: 138745266}
-  m_Father: {fileID: 1218255955}
+  m_Father: {fileID: 964760019}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
@@ -10034,13 +10059,8 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1053875284}
-  - {fileID: 2079822739}
-  - {fileID: 2008439438}
-  - {fileID: 2139642967}
-  - {fileID: 695880536}
+  - {fileID: 964760019}
   - {fileID: 883722353}
-  - {fileID: 1388189500}
   - {fileID: 356987929}
   m_Father: {fileID: 1723828218}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -10087,6 +10107,20 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1218255954}
   m_CullTransparentMesh: 1
+--- !u!114 &1219175362
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1439587333}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1bbdcb74390f51a4faaa57acdac25bd6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Chess.Presentation.SafeAreaFitter
+  extraTop: 10
+  extraBottom: 0
 --- !u!1 &1221882349
 GameObject:
   m_ObjectHideFlags: 0
@@ -11399,7 +11433,7 @@ RectTransform:
   - {fileID: 1860934501}
   - {fileID: 2027039451}
   - {fileID: 1178401331}
-  m_Father: {fileID: 1218255955}
+  m_Father: {fileID: 964760019}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
@@ -11608,6 +11642,23 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1410937781}
   m_CullTransparentMesh: 1
+--- !u!1 &1439587333
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 964760019}
+  - component: {fileID: 1219175362}
+  m_Layer: 5
+  m_Name: SafeArea
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
 --- !u!1 &1450105816
 GameObject:
   m_ObjectHideFlags: 0
@@ -12666,7 +12717,7 @@ MonoBehaviour:
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
   m_ReferenceResolution: {x: 1080, y: 1920}
-  m_ScreenMatchMode: 0
+  m_ScreenMatchMode: 1
   m_MatchWidthOrHeight: 1
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
@@ -14488,7 +14539,7 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1218255955}
+  m_Father: {fileID: 964760019}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 0}
@@ -15550,7 +15601,7 @@ RectTransform:
   m_Children:
   - {fileID: 11292708}
   - {fileID: 2020536}
-  m_Father: {fileID: 1218255955}
+  m_Father: {fileID: 964760019}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
@@ -16496,7 +16547,7 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1030819092}
-  m_Father: {fileID: 1218255955}
+  m_Father: {fileID: 964760019}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
