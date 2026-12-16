@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@string/gcm_defaultSenderId,@string/google_storage_bucket,@string/project_id,@string/google_api_key,@string/google_crash_reporting_api_key,@string/google_app_id,@string/default_android_client_id,@string/default_web_client_id">
+  <string name="gcm_defaultSenderId" translatable="false">148125879047</string>
+  <string name="google_storage_bucket" translatable="false">royalpiece-1e5b7.firebasestorage.app</string>
+  <string name="project_id" translatable="false">royalpiece-1e5b7</string>
+  <string name="google_api_key" translatable="false">AIzaSyAdI4Lkq4O0SoClrLiFQAooDv6gT0jIMcE</string>
+  <string name="google_crash_reporting_api_key" translatable="false">AIzaSyAdI4Lkq4O0SoClrLiFQAooDv6gT0jIMcE</string>
+  <string name="google_app_id" translatable="false">1:148125879047:android:d11ed85217e001661693a2</string>
+  <string name="default_android_client_id" translatable="false">148125879047-vgc0k1dmjla23qe9fjm7kb4kpnvvsla2.apps.googleusercontent.com</string>
+  <string name="default_web_client_id" translatable="false">148125879047-qad0uiafguvq3prmtirnl3majupk4pej.apps.googleusercontent.com</string>
+</resources>

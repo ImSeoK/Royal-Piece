@@ -8,7 +8,7 @@
 
 ## 프로젝트 기본 정보
 - 이름: 전투체스 (Royal Piece)
-- 로컬 경로: `C:\Users\user\전투체스`
+- 로컬 경로: `C:\Users\user\RoyalPiece` (2026-12-16 한글 `전투체스`에서 변경 — Android 빌드가 비ASCII 경로 거부)
 - GitHub: `ImSeoK/Royal-Piece`
 - 엔진: Unity 2022+ / 언어: C# / 브랜치: main
 - 네트워크: Photon **Fusion** (PUN2 아님) — `using Fusion; using Fusion.Sockets;`

@@ -91,3 +91,9 @@ functions/node_modules/
 
 # Claude Code 로컬 설정
 .claude/settings.local.json
+
+# EDM4U(Android Resolver)가 자동 생성하는 로컬 maven 저장소 — Resolve 시 재생성
+/[Aa]ssets/GeneratedLocalRepo/
+/[Aa]ssets/GeneratedLocalRepo.meta
+# Unity 빌드 임시 폴더
+/.utmp/
