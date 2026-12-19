@@ -242,12 +242,23 @@ namespace Chess.Presentation
         {
             if (_selling) return;
             _selling = true;
-            if (sellConfirmButton != null) sellConfirmButton.interactable = false;
+            int count   = multiSelected.Count;
+            var restoreLabel = ButtonBusy.Begin(sellConfirmButton, "판매 중...");
 
             var r = await PlayerInventory.Instance.SellAsync(new List<OwnedUnitInstance>(multiSelected));
             _selling = false;
             if (this == null) return;
-            if (!r.ok) Debug.LogWarning($"[Sell] 실패: {r.error}");
+            restoreLabel();
+            if (!r.ok)
+            {
+                Debug.LogWarning($"[Sell] 실패: {r.error}");
+                Toast.Show(r.error ?? "판매에 실패했습니다.");
+            }
+            else
+            {
+                int gained = r.Int("gold");   // 서버가 계산한 판매 금액
+                Toast.Show(gained > 0 ? $"{count}개 판매 — +{gained:N0} 로얄" : $"{count}개 판매 완료");
+            }
 
             ExitMultiSelectMode();
             RefreshGrid();

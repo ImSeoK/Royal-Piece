@@ -72,6 +72,9 @@ namespace Chess.Presentation
             RegisterButtons();
             ShowWaitingPanel();
             UpdateHUD();
+
+            // 서버 함수 미리 깨우기 — 첫 뽑기 대기(콜드 스타트) 제거. 결과는 기다리지 않음
+            _ = gachaSystem.WarmUpAsync();
         }
 
         void RegisterButtons()
@@ -91,12 +94,14 @@ namespace Chess.Presentation
         async void OnSinglePullClicked()
         {
             if (_isPulling) return;
+            if (!CheckGems(gachaSystem.singlePullCost)) return;
             _isPulling = true;
             if (singlePullButton != null) singlePullButton.interactable = false;
             if (tenPullButton    != null) tenPullButton.interactable    = false;
             lastPullWasTen = false;
             currentResults.Clear();
             SnapshotExistingUnits();
+            BeginPullFeedback();
 
             // 서버 뽑기 (젬 차감·확률·천장 모두 서버)
             var results = await gachaSystem.PullAsync(1);
@@ -104,7 +109,6 @@ namespace Chess.Presentation
             if (results == null || results.Count == 0) { OnPullFailed(); return; }
             currentResults.Add(results[0]);
 
-            AudioManager.Instance?.Play("sfx_gacha_start");
             if (revealCoroutine != null) StopCoroutine(revealCoroutine);
             revealCoroutine = StartCoroutine(SinglePullSequence());
         }
@@ -112,27 +116,47 @@ namespace Chess.Presentation
         async void OnTenPullClicked()
         {
             if (_isPulling) return;
+            if (!CheckGems(gachaSystem.tenPullCost)) return;
             _isPulling = true;
             if (singlePullButton != null) singlePullButton.interactable = false;
             if (tenPullButton    != null) tenPullButton.interactable    = false;
             lastPullWasTen = true;
             currentResults.Clear();
             SnapshotExistingUnits();
+            BeginPullFeedback();
 
             var results = await gachaSystem.PullAsync(10);
             if (this == null) return;
             if (results == null || results.Count == 0) { OnPullFailed(); return; }
             currentResults = results;
 
-            AudioManager.Instance?.Play("sfx_gacha_start");
             if (revealCoroutine != null) StopCoroutine(revealCoroutine);
             revealCoroutine = StartCoroutine(TenPullSequence());
+        }
+
+        /// <summary>젬 부족이면 안내 후 false (버튼은 눌리도록 두고 이유를 알려줌)</summary>
+        bool CheckGems(int cost)
+        {
+            int have = PlayerInventory.Instance != null ? PlayerInventory.Instance.gems : 0;
+            if (have >= cost) return true;
+            Toast.Show($"로열 젬이 부족합니다 (필요 {cost:N0} / 보유 {have:N0})");
+            if (pullAgainButton != null) pullAgainButton.interactable = true;
+            return false;
+        }
+
+        /// <summary>탭 즉시 반응 — 서버 응답을 기다리는 동안 시작음 + 화면 맥동</summary>
+        void BeginPullFeedback()
+        {
+            AudioManager.Instance?.Play("sfx_gacha_start");
+            if (vfxController != null) vfxController.StartCharge();
         }
 
         /// <summary>뽑기 실패 (젬 부족·통신 실패) — 버튼 복구</summary>
         void OnPullFailed()
         {
+            if (vfxController != null) vfxController.StopCharge();
             Debug.LogWarning($"[GachaManager] 뽑기 실패: {gachaSystem.LastError}");
+            Toast.Show(gachaSystem.LastError ?? "뽑기에 실패했습니다.");
             _isPulling = false;
             UpdateHUD();
         }
@@ -384,12 +408,9 @@ namespace Chess.Presentation
                     pityBarFill.offsetMax = Vector2.zero;
                 }
 
-                if (singlePullButton != null)
-                    singlePullButton.interactable =
-                        PlayerInventory.Instance.gems >= gachaSystem.singlePullCost;
-                if (tenPullButton != null)
-                    tenPullButton.interactable =
-                        PlayerInventory.Instance.gems >= gachaSystem.tenPullCost;
+                // 젬이 부족해도 버튼은 눌림 → 탭 시 부족 안내 (CheckGems)
+                if (singlePullButton != null) singlePullButton.interactable = !_isPulling;
+                if (tenPullButton    != null) tenPullButton.interactable    = !_isPulling;
             }
         }
 

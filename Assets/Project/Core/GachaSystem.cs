@@ -29,6 +29,10 @@ namespace Chess.Core
             else Destroy(gameObject);
         }
 
+        /// <summary>서버 함수 미리 깨우기 — 가챠 씬 진입 시 호출. 젬·DB 변화 없음, 결과는 무시.</summary>
+        public Task WarmUpAsync()
+            => ServerApi.Call("gachaPull", new Dictionary<string, object> { { "warmup", true } });
+
         /// <summary>뽑기 (count = 1 또는 10). 실패 시 null — LastError에 사유.</summary>
         public async Task<List<UnitDefinition>> PullAsync(int count)
         {

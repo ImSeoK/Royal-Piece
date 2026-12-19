@@ -199,7 +199,7 @@ namespace Chess.Presentation
 
         void ShowToast(string message)
         {
-            if (toastText == null) return;
+            if (toastText == null) { Toast.Show(message); return; }   // 씬에 미연결 → 공용 토스트
             StopCoroutine("ToastCoroutine");
             StartCoroutine(ToastCoroutine(message));
         }

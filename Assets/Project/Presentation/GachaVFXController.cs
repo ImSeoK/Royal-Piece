@@ -33,6 +33,28 @@ namespace Chess.Presentation
         void Awake()
         {
             if (flashOverlay != null) flashOverlay.alpha = 0f;
+            GetVfxMaterial();   // 첫 뽑기 때 셰이더 탐색·텍스처 생성으로 끊기지 않도록 씬 진입 시 미리 준비
+        }
+
+        // ─────────────────────────────────────────────
+        // 대기 연출 (서버 응답 기다리는 동안)
+        // ─────────────────────────────────────────────
+
+        /// <summary>뽑기 탭 즉시 시작 — 화면이 은은하게 맥동. 결과가 오면 PlayVFX의 플래시가 이어받음.</summary>
+        public void StartCharge()
+        {
+            if (flashOverlay == null) return;
+            flashOverlay.DOKill();
+            flashOverlay.alpha = 0f;
+            flashOverlay.DOFade(0.18f, 0.45f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo);
+        }
+
+        /// <summary>실패 시 대기 연출 정리 (성공 시엔 PlayVFX가 자동으로 덮어씀)</summary>
+        public void StopCharge()
+        {
+            if (flashOverlay == null) return;
+            flashOverlay.DOKill();
+            flashOverlay.DOFade(0f, 0.2f);
         }
 
         // ─────────────────────────────────────────────
@@ -257,22 +279,7 @@ namespace Chess.Presentation
             var psr = ps.GetComponent<ParticleSystemRenderer>();
             if (psr != null)
             {
-                if (_vfxMat == null)
-                {
-                    Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit")
-                             ?? Shader.Find("Particles/Standard Unlit")
-                             ?? Shader.Find("Universal Render Pipeline/Unlit")
-                             ?? Shader.Find("Sprites/Default");
-                    if (sh != null)
-                    {
-                        _vfxMat = new Material(sh);
-                        _vfxMat.SetTexture("_BaseMap", GetCircleTexture());
-                    }
-                    else
-                    {
-                        Debug.LogWarning("[GachaVFX] 파티클 셰이더를 찾지 못했습니다. 파티클이 흰색 사각형으로 렌더됩니다.");
-                    }
-                }
+                GetVfxMaterial();
                 if (_vfxMat != null)
                     psr.sharedMaterial = _vfxMat;
             }
@@ -281,6 +288,25 @@ namespace Chess.Presentation
         // ─────────────────────────────────────────────
         // 헬퍼
         // ─────────────────────────────────────────────
+
+        static Material GetVfxMaterial()
+        {
+            if (_vfxMat != null) return _vfxMat;
+            Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                     ?? Shader.Find("Particles/Standard Unlit")
+                     ?? Shader.Find("Universal Render Pipeline/Unlit")
+                     ?? Shader.Find("Sprites/Default");
+            if (sh != null)
+            {
+                _vfxMat = new Material(sh);
+                _vfxMat.SetTexture("_BaseMap", GetCircleTexture());
+            }
+            else
+            {
+                Debug.LogWarning("[GachaVFX] 파티클 셰이더를 찾지 못했습니다. 파티클이 흰색 사각형으로 렌더됩니다.");
+            }
+            return _vfxMat;
+        }
 
         static Texture2D GetCircleTexture()
         {

@@ -328,16 +328,18 @@ namespace Chess.Presentation
         {
             if (_enhancing) return;
             _enhancing = true;
-            UpdateEnhanceButton();
+            var restoreLabel = ButtonBusy.Begin(enhanceButton, "강화 중...");
 
             // 서버 강화 (재료 검증·골드 차감·레벨 상승 모두 서버)
             var r = await PlayerInventory.Instance.EnhanceAsync(targetInstance, selectedMaterials);
             _enhancing = false;
             if (this == null) return;
+            restoreLabel();
 
             if (!r.ok)
             {
                 Debug.LogWarning($"[Enhance] 실패: {r.error}");
+                Toast.Show(r.error ?? "강화에 실패했습니다.");
                 UpdateGold();
                 UpdateEnhanceButton();
                 return;
@@ -350,6 +352,7 @@ namespace Chess.Presentation
             UpdateGold();
             UpdateEnhanceButton();
             AudioManager.Instance?.Play("sfx_enhance_complete");
+            Toast.Show($"강화 성공 — +{targetInstance.enhanceLevel}");
             onRefreshCallback?.Invoke();
         }
 

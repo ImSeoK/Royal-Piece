@@ -294,7 +294,8 @@ namespace Chess.Presentation
             int rankDelta = rankedMode && _isOnlineMode ? Chess.Core.RankSystem.PredictDelta(localWin) : 0;
             int ownedAfter = (PlayerInventory.Instance?.currency ?? 0) + gold;
             int pointsAfter = Mathf.Max(0, Chess.Core.RankSystem.GetPoints() + rankDelta);
-            victoryUI?.Show(winnerID, gold, 0, rankDelta, rankedMode, _localPlayerID, !_isOnlineMode, ownedAfter, pointsAfter);
+            victoryUI?.Show(winnerID, gold, 0, rankDelta, rankedMode, _localPlayerID, !_isOnlineMode, ownedAfter, pointsAfter,
+                            noReward: !_isOnlineMode);
         }
 
         /// <summary>온라인 모드: 상대방 이동 RPC 수신 시 호출.</summary>
@@ -395,6 +396,13 @@ namespace Chess.Presentation
             if (hasMovedThisTurn) return;
             if (skillSlotRemainingUses[slotIndex] <= 0) return;
 
+            // 대상 선택 중 같은 스킬 버튼을 다시 탭 → 취소 (모바일엔 우클릭이 없음)
+            if (isSelectingActiveSkillTarget && pendingActiveSkillSlot == slotIndex)
+            {
+                CancelActiveSkillTargeting();
+                return;
+            }
+
             SkillDefinition skill = slotIndex == 0 ? skillSlot1?.Skill : skillSlot2?.Skill;
             if (skill == null) return;
 
@@ -488,9 +496,9 @@ namespace Chess.Presentation
 
         void HandleInfoClick()
         {
-            if (!Input.GetMouseButtonDown(0)) return;
+            if (!PointerInput.PressedThisFrame(out Vector3 screenPos)) return;
 
-            Vector3 worldPos = Camera.main.ScreenToWorldPoint(Input.mousePosition);
+            Vector3 worldPos = Camera.main.ScreenToWorldPoint(screenPos);
             Vector2Int gridPos = BoardVisualizer.WorldToGrid(worldPos);
 
             if (!board.IsInBounds(gridPos)) return;
@@ -512,17 +520,15 @@ namespace Chess.Presentation
         void HandleInput()
         {
             // 우클릭으로 액티브 스킬 타게팅 취소 (횟수 차감 없음)
-            if (Input.GetMouseButtonDown(1) && isSelectingActiveSkillTarget)
+            if (PointerInput.RightClickedThisFrame() && isSelectingActiveSkillTarget)
             {
-                pendingActiveSkill = null;
-                isSelectingActiveSkillTarget = false;
-                boardVisualizer.ClearHighlights();
+                CancelActiveSkillTargeting();
                 return;
             }
 
-            if (!Input.GetMouseButtonDown(0)) return;
+            if (!PointerInput.PressedThisFrame(out Vector3 screenPos)) return;
 
-            Vector3 worldPos = Camera.main.ScreenToWorldPoint(Input.mousePosition);
+            Vector3 worldPos = Camera.main.ScreenToWorldPoint(screenPos);
             Vector2Int gridPos = BoardVisualizer.WorldToGrid(worldPos);
 
             if (!board.IsInBounds(gridPos)) return;
@@ -544,6 +550,15 @@ namespace Chess.Presentation
             HandleClick(gridPos);
         }
 
+        /// <summary>액티브 스킬 대상 선택 취소 (횟수 차감 없음) — 우클릭 / 같은 스킬 버튼 재탭</summary>
+        void CancelActiveSkillTargeting()
+        {
+            pendingActiveSkill = null;
+            isSelectingActiveSkillTarget = false;
+            boardVisualizer.ClearHighlights();
+        }
+
+        // 보드 안 탭: 유효 대상이면 시전, 빈 칸·잘못된 대상이면 취소 (아래 마지막 3줄)
         void HandleActiveSkillTargetSelection(Vector2Int gridPos)
         {
             if (board.TryGetUnit(gridPos, out UnitState target))

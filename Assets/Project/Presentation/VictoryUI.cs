@@ -63,8 +63,9 @@ namespace Chess.Presentation
         /// <param name="isRanked">랭크 모드 여부</param>
         /// <param name="ownedGoldAfter">표시할 보유 골드 (보상 반영 예상값). -1이면 현재 보유량</param>
         /// <param name="rankPointsAfter">표시할 랭크 점수 (결과 반영 예상값). -1이면 현재 점수</param>
+        /// <param name="noReward">AI 대전 — 보상 줄에 "보상 없음" 표시</param>
         public void Show(int winnerID, int baseGold, int missionBonus, int rankPointDelta, bool isRanked, int localPlayerID = 0, bool canRematch = true,
-                         int ownedGoldAfter = -1, int rankPointsAfter = -1)
+                         int ownedGoldAfter = -1, int rankPointsAfter = -1, bool noReward = false)
         {
             if (victoryPanel != null) victoryPanel.SetActive(true);
             if (bgPanel      != null) bgPanel.SetActive(true);
@@ -95,10 +96,11 @@ namespace Chess.Presentation
             int totalGold = baseGold + missionBonus;
 
             if (baseLabelText != null)
-                baseLabelText.text = isWin ? "승리 보상" : "패배 보상";
+                baseLabelText.text = noReward ? "AI 대전 · 보상 없음"
+                                   : isWin    ? "승리 보상" : "패배 보상";
 
             if (baseGoldText != null)
-                baseGoldText.text = $"+{baseGold}";
+                baseGoldText.text = noReward ? "-" : $"+{baseGold}";
 
             if (missionRow != null)
                 missionRow.SetActive(missionBonus > 0);
@@ -106,7 +108,7 @@ namespace Chess.Presentation
                 missionGoldText.text = $"+{missionBonus}";
 
             if (totalGoldText != null)
-                totalGoldText.text = $"+{totalGold}";
+                totalGoldText.text = noReward ? "-" : $"+{totalGold}";
 
             if (ownedGoldText != null)
             {

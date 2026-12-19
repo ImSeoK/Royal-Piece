@@ -30,6 +30,8 @@ function pickUnit(rarity, gacha) {
 
 const gachaPull = onCall(async req => {
     const uid = C.requireAuth(req);
+    // 미리 깨우기: 가챠 씬 진입 시 클라가 보냄 → 인스턴스만 띄우고 DB·젬은 건드리지 않음 (콜드 스타트 체감 제거)
+    if (req.data && req.data.warmup === true) return { warm: true };
     const count = req.data && req.data.count === 10 ? 10 : 1;
 
     return withUser(uid, (user, { cfg }) => {

@@ -53,7 +53,7 @@ namespace Chess.Presentation
         void Update()
         {
             if (!_waitingForTouch) return;
-            if (Input.GetMouseButtonUp(0) || (Input.touchCount > 0 && Input.GetTouch(0).phase == TouchPhase.Ended))
+            if (PointerInput.ReleasedThisFrame())
             {
                 _waitingForTouch = false;
                 ProceedToMain();
