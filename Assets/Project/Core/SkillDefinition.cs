@@ -59,6 +59,7 @@ namespace Chess.Core
         FixedDamage,      // 방어력 무시 고정 피해
         DamageShareAura,  // 인접 아군이 받는 피해의 power%를 대신 흡수
         PullImmunityAura, // 자신과 인접 아군의 강제 이동 면역
+        Revive,           // OnDeath 전용: 게임당 1회 HP 1로 부활 (끝에 추가 — 기존 에셋 번호 유지)
     }
 
     [CreateAssetMenu(fileName = "NewSkill", menuName = "Chess/Skill Definition")]

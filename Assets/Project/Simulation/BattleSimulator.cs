@@ -184,6 +184,7 @@ namespace Chess.Balance
             foreach (var dead in combatDead)
             {
                 TriggerPassives(SkillTrigger.OnDeath, dead, allowDead: true);
+                if (dead.IsAlive) continue; // 부활
                 board.RemoveUnit(dead.position);
                 if (dead.definition.isKing) return true;
             }
@@ -208,6 +209,7 @@ namespace Chess.Balance
             foreach (var dead in dotDead)
             {
                 TriggerPassives(SkillTrigger.OnDeath, dead, allowDead: true);
+                if (dead.IsAlive) continue; // 부활
                 board.RemoveUnit(dead.position);
                 if (dead.definition.isKing) return true;
             }
@@ -222,6 +224,7 @@ namespace Chess.Balance
             foreach (var d in dead)
             {
                 TriggerPassives(SkillTrigger.OnDeath, d, allowDead: true);
+                if (d.IsAlive) continue; // 부활
                 board.RemoveUnit(d.position);
                 if (d.definition.isKing) return true;
             }

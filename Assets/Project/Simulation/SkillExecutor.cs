@@ -276,6 +276,9 @@ namespace Chess.Simulation
                 case SkillEffectType.FixedDamage:
                     return new FixedDamageEffect(skill.power);
 
+                case SkillEffectType.Revive:
+                    return new ReviveEffect();
+
                 default:
                     return null;
             }

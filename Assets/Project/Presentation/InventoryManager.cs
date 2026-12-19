@@ -28,6 +28,7 @@ namespace Chess.Presentation
         public Button filterBishop;
         public Button filterKnight;
         public Button filterQueen;
+        public Button filterEnchanter;
 
         [Header("필터 칩 스프라이트")]
         public Sprite chipCommon;
@@ -86,6 +87,7 @@ namespace Chess.Presentation
             if (filterBishop != null) filterBishop.onClick.AddListener(() => SetAttrFilter(MovementAttribute.Bishop));
             if (filterKnight != null) filterKnight.onClick.AddListener(() => SetAttrFilter(MovementAttribute.Knight));
             if (filterQueen != null) filterQueen.onClick.AddListener(() => SetAttrFilter(MovementAttribute.Queen));
+            if (filterEnchanter != null) filterEnchanter.onClick.AddListener(() => SetAttrFilter(MovementAttribute.Enchanter));
             if (sellButton != null) sellButton.onClick.AddListener(EnterMultiSelectMode);
             if (sellConfirmButton != null) sellConfirmButton.onClick.AddListener(OnSellConfirm);
             if (sellCancelButton != null) sellCancelButton.onClick.AddListener(ExitMultiSelectMode);
@@ -278,6 +280,7 @@ namespace Chess.Presentation
             SetFilterChip(filterBishop, selectedAttr == MovementAttribute.Bishop);
             SetFilterChip(filterKnight, selectedAttr == MovementAttribute.Knight);
             SetFilterChip(filterQueen, selectedAttr == MovementAttribute.Queen);
+            SetFilterChip(filterEnchanter, selectedAttr == MovementAttribute.Enchanter);
         }
 
         void SetFilterChip(Button btn, bool active)

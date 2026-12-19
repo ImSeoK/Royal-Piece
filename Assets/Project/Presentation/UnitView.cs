@@ -2,6 +2,7 @@ using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
 using Chess.Core;
+using DG.Tweening;
 
 namespace Chess.Presentation
 {
@@ -11,6 +12,14 @@ namespace Chess.Presentation
         public SpriteRenderer spriteRenderer;
 
         public BuffIconConfig buffIconConfig;
+
+        /// <summary>내 기물 여부 (온라인 Player 2는 owner 1이 아군). Initialize 전에 설정.</summary>
+        public bool isAlly = true;
+
+        // 체력바 팀 색 — 아군 초록 / 적 빨강, 배경 검정
+        static readonly Color AllyHPColor  = new Color(0.25f, 0.85f, 0.30f);
+        static readonly Color EnemyHPColor = new Color(0.90f, 0.20f, 0.20f);
+        static readonly Color HPBarBgColor = new Color(0f, 0f, 0f, 0.9f);
 
         private SpriteRenderer hpBarBg;
         private SpriteRenderer hpBarFill;
@@ -80,7 +89,7 @@ namespace Chess.Presentation
 
             hpBarBg = bgObj.AddComponent<SpriteRenderer>();
             hpBarBg.sprite = white;
-            hpBarBg.color = new Color(0.15f, 0.15f, 0.15f, 0.9f);
+            hpBarBg.color = HPBarBgColor;
             hpBarBg.sortingOrder = 5;
 
             // 채움 바 (좌측 피벗으로 좌→우 감소)
@@ -92,7 +101,7 @@ namespace Chess.Presentation
 
             hpBarFill = fillObj.AddComponent<SpriteRenderer>();
             hpBarFill.sprite = whitePivotLeft;
-            hpBarFill.color = Color.green;
+            hpBarFill.color = isAlly ? AllyHPColor : EnemyHPColor;
             hpBarFill.sortingOrder = 6;
         }
 
@@ -131,13 +140,7 @@ namespace Chess.Presentation
 
                 Vector3 s = hpBarFill.transform.localScale;
                 hpBarFill.transform.localScale = new Vector3(hpPercent, s.y, s.z);
-
-                if (hpPercent > 0.6f)
-                    hpBarFill.color = Color.green;
-                else if (hpPercent > 0.3f)
-                    hpBarFill.color = Color.yellow;
-                else
-                    hpBarFill.color = Color.red;
+                hpBarFill.color = isAlly ? AllyHPColor : EnemyHPColor;
             }
 
             RebuildBuffIndicators();
@@ -151,24 +154,28 @@ namespace Chess.Presentation
 
             if (state == null || spriteRenderer.sprite == null) return;
 
-            // 표시할 항목 수집 (버프 → 상태이상 → DOT 순)
-            var entries = new List<(Sprite sprite, Color color)>();
+            // 표시할 항목 수집 (상시 효과 → 버프 → 상태이상 → DOT 순)
+            // border: 테두리 색. 상시 효과는 금색 테두리로 턴제 버프와 구분
+            var entries = new List<(Sprite sprite, Color color, Color border)>();
+
+            foreach (var stat in AlwaysIconStats)
+            {
+                int amount = state.GetAlwaysModifierFor(stat);
+                if (amount == 0) continue;
+                Color color = GetIndicatorColor(stat, amount);
+                entries.Add((GetBuffIcon(stat, amount), color, AlwaysBorderColor));
+            }
 
             foreach (var buff in state.activeBuffs)
             {
-                Sprite icon;
-                if (buff.statType == StatType.DamageReceived && buffIconConfig != null)
-                    icon = buffIconConfig.GetDamageReceivedIcon(buff.amount > 0);
-                else
-                    icon = buffIconConfig != null ? buffIconConfig.GetIcon(buff.statType) : null;
                 Color color = GetIndicatorColor(buff);
-                entries.Add((icon, color));
+                entries.Add((GetBuffIcon(buff.statType, buff.amount), color, color));
             }
 
             foreach (var dot in state.damageOverTimes)
             {
                 Sprite icon = buffIconConfig != null ? buffIconConfig.dotIcon : null;
-                entries.Add((icon, UIConfig.DotColor));
+                entries.Add((icon, UIConfig.DotColor, UIConfig.DotColor));
             }
 
             if (entries.Count == 0) return;
@@ -191,7 +198,7 @@ namespace Chess.Presentation
 
             for (int i = 0; i < count; i++)
             {
-                var (sprite, color) = entries[i];
+                var (sprite, color, borderColor) = entries[i];
 
                 // 컨테이너
                 GameObject go = new GameObject($"Indicator_{i}");
@@ -205,7 +212,7 @@ namespace Chess.Presentation
                 border.transform.localScale = Vector3.one;
                 SpriteRenderer borderSr = border.AddComponent<SpriteRenderer>();
                 borderSr.sprite = _whiteSprite;
-                borderSr.color = color;
+                borderSr.color = borderColor;
                 borderSr.sortingOrder = 7;
 
                 // 배경 (어두운 색)
@@ -234,12 +241,103 @@ namespace Chess.Presentation
             }
         }
 
-        Color GetIndicatorColor(ActiveBuff buff)
+        // 상시 효과로 아이콘을 띄울 스탯
+        static readonly StatType[] AlwaysIconStats = { StatType.ATK, StatType.SPD, StatType.DEF, StatType.DamageReceived };
+        static readonly Color AlwaysBorderColor = new Color(1f, 0.85f, 0.35f);   // 금색 (시전자 빛남과 같은 색)
+
+        Sprite GetBuffIcon(StatType stat, int amount)
         {
-            if (UIConfig.IsStatusEffect(buff.statType)) return UIConfig.StatusColor;
-            if (buff.statType == StatType.DamageReceived)
-                return buff.amount < 0 ? UIConfig.BuffColor : UIConfig.DebuffColor;
-            return buff.amount >= 0 ? UIConfig.BuffColor : UIConfig.DebuffColor;
+            if (buffIconConfig == null) return null;
+            return stat == StatType.DamageReceived
+                ? buffIconConfig.GetDamageReceivedIcon(amount > 0)
+                : buffIconConfig.GetIcon(stat);
+        }
+
+        Color GetIndicatorColor(ActiveBuff buff) => GetIndicatorColor(buff.statType, buff.amount);
+
+        Color GetIndicatorColor(StatType stat, int amount)
+        {
+            if (UIConfig.IsStatusEffect(stat)) return UIConfig.StatusColor;
+            if (stat == StatType.DamageReceived)
+                return amount < 0 ? UIConfig.BuffColor : UIConfig.DebuffColor;
+            return amount >= 0 ? UIConfig.BuffColor : UIConfig.DebuffColor;
+        }
+
+        // ─── 스킬 시전자 빛남 ─────────────────────────────────────
+        static readonly Color CastGlowColor = new Color(1f, 0.85f, 0.35f);
+        const float CastGlowWorldSize = 1.35f;   // 빛 원판 지름 (월드 단위, 칸 1개 ≈ 1)
+        static Sprite _glowSprite;
+        GameObject _castGlow;
+        Sequence   _castGlowSeq;
+        int        _baseSortingOrder;
+
+        /// <summary>스킬 시전 시 기물 뒤에서 금색 빛이 두 번 맥동 + 살짝 커졌다 돌아옴 (약 0.9초)</summary>
+        public void PlayCastGlow()
+        {
+            if (spriteRenderer == null || spriteRenderer.sprite == null) return;
+            StopCastGlow();
+
+            // 빛이 기물 뒤·타일 위에 오도록 잠시 기물 정렬 순서를 올림 (타일 0 / 하이라이트 2 / 체력바 5+)
+            _baseSortingOrder = spriteRenderer.sortingOrder;
+            spriteRenderer.sortingOrder = 4;
+
+            _castGlow = new GameObject("CastGlow");
+            _castGlow.transform.SetParent(transform, false);
+            _castGlow.transform.position = spriteRenderer.bounds.center;
+            float s = CastGlowWorldSize / Mathf.Max(0.0001f, transform.localScale.x);
+            _castGlow.transform.localScale = new Vector3(s, s, 1f);
+
+            var sr = _castGlow.AddComponent<SpriteRenderer>();
+            sr.sprite = GetGlowSprite();
+            sr.sortingLayerID = spriteRenderer.sortingLayerID;
+            sr.sortingOrder = 3;
+            Color c = CastGlowColor; c.a = 0f;
+            sr.color = c;
+
+            Vector3 baseScale = transform.localScale;
+            _castGlowSeq = DOTween.Sequence()
+                .Append(sr.DOFade(0.9f, 0.15f))
+                .Join(transform.DOScale(baseScale * 1.08f, 0.15f))
+                .Append(sr.DOFade(0.35f, 0.2f))
+                .Join(transform.DOScale(baseScale, 0.2f))
+                .Append(sr.DOFade(0.8f, 0.18f))
+                .Append(sr.DOFade(0f, 0.35f))
+                .SetLink(gameObject)
+                .OnKill(() =>
+                {
+                    if (this == null) return;   // 기물 파괴로 끝난 경우
+                    transform.localScale = baseScale;
+                    if (spriteRenderer != null) spriteRenderer.sortingOrder = _baseSortingOrder;
+                    if (_castGlow != null) Destroy(_castGlow);
+                    _castGlow = null;
+                });
+        }
+
+        void StopCastGlow()
+        {
+            if (_castGlowSeq != null && _castGlowSeq.IsActive()) _castGlowSeq.Kill();
+            _castGlowSeq = null;
+        }
+
+        /// <summary>가운데가 밝고 가장자리로 갈수록 투명해지는 원 (코드로 한 번만 생성)</summary>
+        static Sprite GetGlowSprite()
+        {
+            if (_glowSprite != null) return _glowSprite;
+            const int N = 64;
+            var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color[N * N];
+            float r = (N - 1) * 0.5f;
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float d = Mathf.Sqrt((x - r) * (x - r) + (y - r) * (y - r)) / r;  // 0 중심 ~ 1 가장자리
+                    float a = Mathf.Clamp01(1f - d);
+                    px[y * N + x] = new Color(1f, 1f, 1f, a * a);
+                }
+            tex.SetPixels(px);
+            tex.Apply();
+            _glowSprite = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), N);
+            return _glowSprite;
         }
 
         // 피격 플래시 효과

@@ -18,7 +18,8 @@ namespace Chess.Presentation
         public static readonly Color DamageColor = new Color(1f,   0.2f, 0.2f);  // 빨강 (피해)
         public static readonly Color BuffColor   = new Color(0.3f, 1f,   0.3f);  // 초록
         public static readonly Color DebuffColor = new Color(1f,   0.3f, 0.3f);  // 빨강
-        public static readonly Color ShieldColor = new Color(0.3f, 0.7f, 1f);    // 파랑 (피해감소)
+        public static readonly Color ShieldColor = new Color(0.78f, 0.80f, 0.84f); // 회색 (피해감소)
+        public static readonly Color ExtraDamageColor = new Color(0.3f, 0.7f, 1f); // 파랑 (추가 피해 — 받는 피해 증가)
         public static readonly Color HealColor   = new Color(0.4f, 1f,   0.5f);  // 밝은 초록
         public static readonly Color StatusColor = new Color(1f,   0.6f, 0.2f);  // 주황 (봉쇄 등)
         public static readonly Color DotColor    = new Color(0.7f, 0.3f, 1f);    // 보라 (독)
@@ -61,7 +62,7 @@ namespace Chess.Presentation
                     text  = skill.buffStatType == StatType.DamageReceived
                         ? "+" + skill.power + " 피해"
                         : "-" + skill.power + " " + GetStatLabel(skill.buffStatType);
-                    color = DebuffColor;
+                    color = skill.buffStatType == StatType.DamageReceived ? ExtraDamageColor : DebuffColor;
                     return true;
 
                 case SkillEffectType.FixedBuff:
@@ -82,6 +83,11 @@ namespace Chess.Presentation
                 case SkillEffectType.DamageOverTime:
                     text  = "독 " + skill.power;
                     color = DotColor;
+                    return true;
+
+                case SkillEffectType.Revive:
+                    text  = "부활";
+                    color = HealColor;
                     return true;
 
                 case SkillEffectType.GrantExtraAction:

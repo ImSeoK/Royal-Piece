@@ -100,6 +100,7 @@ namespace Chess.Presentation
 
             turnManager = GetComponent<TurnManager>();
             boardVisualizer = GetComponent<BoardVisualizer>();
+            if (turnManager.turnUI != null) turnManager.turnUI.OnTimeUp += HandleTurnTimeUp;
             combatAnimator = GetComponent<CombatAnimator>();
 
             if (DeckTransfer.Instance?.Player0Deck != null)
@@ -215,6 +216,7 @@ namespace Chess.Presentation
 
         void OnDestroy()
         {
+            if (turnManager != null && turnManager.turnUI != null) turnManager.turnUI.OnTimeUp -= HandleTurnTimeUp;
             if (PhotonManager.Instance != null)
             {
                 PhotonManager.Instance.OnOpponentLeft   -= HandleOpponentLeft;
@@ -426,6 +428,7 @@ namespace Chess.Presentation
 
                 // 시전자 위치 이펙트
                 UnitState rangeCaster = board.GetAllUnits().FirstOrDefault(u => u.IsAlive && u.ownerID == _localPlayerID && u.definition.activeSkill == skill);
+                GlowCaster(rangeCaster);
                 if (skill.castEffectPrefab != null && rangeCaster != null && unitViews.ContainsKey(rangeCaster.id))
                     StartCoroutine(combatAnimator.PlaySkillEffect(skill.castEffectPrefab, unitViews[rangeCaster.id].transform.position));
 
@@ -550,6 +553,55 @@ namespace Chess.Presentation
             HandleClick(gridPos);
         }
 
+        /// <summary>
+        /// 턴 시간 초과 — 내 턴일 때만 내 기기가 무작위 수를 골라 평소 이동과 똑같이 실행
+        /// (온라인은 ExecuteMove가 RPC로 상대에게 전달 → 별도 동기화 불필요. 상대 턴 시간 초과는 상대 기기가 처리)
+        /// </summary>
+        void HandleTurnTimeUp()
+        {
+            if (!enabled || _gameEnded || _waitingForOnlineSetup) return;
+            if (turnManager.IsSpectatorMode || turnManager.IsAIThinking) return;
+            if (turnManager.CurrentPlayer != _localPlayerID) return;
+
+            // 이동 후 패시브 대상 선택 중 → 유효 대상 중 무작위
+            if (isSelectingPassiveSkillTarget && pendingPassiveSkill != null && pendingPassiveCaster != null)
+            {
+                bool wantEnemy = pendingPassiveSkill.targetType == SkillTargetType.SingleEnemy;
+                var targets = pendingPassiveValidMoves
+                    .Where(p => board.TryGetUnit(p, out var u) && u.IsAlive
+                                && (u.ownerID != pendingPassiveCaster.ownerID) == wantEnemy)
+                    .ToList();
+                if (targets.Count > 0)
+                {
+                    Toast.Show("시간 초과 — 대상을 무작위로 선택합니다");
+                    HandlePassiveSkillTargetSelection(targets[Random.Range(0, targets.Count)]);
+                }
+                return;
+            }
+
+            if (hasMovedThisTurn) return;   // 이미 이동함 (전투 연출 진행 중)
+
+            if (isSelectingActiveSkillTarget) CancelActiveSkillTargeting();
+
+            var movable = new List<(UnitState unit, List<Vector2Int> moves)>();
+            foreach (var u in board.GetAllUnits())
+            {
+                if (!u.IsAlive || u.ownerID != _localPlayerID) continue;
+                var moves = MovementResolver.GetValidMoves(u, board);
+                if (moves.Count > 0) movable.Add((u, moves));
+            }
+            if (movable.Count == 0) return;   // 움직일 수 있는 기물 없음
+
+            var pick = movable[Random.Range(0, movable.Count)];
+            var dest = pick.moves[Random.Range(0, pick.moves.Count)];
+
+            selectedUnit = null;
+            validMoves.Clear();
+            boardVisualizer.ClearHighlights();
+            Toast.Show("시간 초과 — 무작위로 이동합니다");
+            ExecuteMove(pick.unit, dest);
+        }
+
         /// <summary>액티브 스킬 대상 선택 취소 (횟수 차감 없음) — 우클릭 / 같은 스킬 버튼 재탭</summary>
         void CancelActiveSkillTargeting()
         {
@@ -580,6 +632,7 @@ namespace Chess.Presentation
                     foreach (var u in board.GetAllUnits())
                         if (u.IsAlive && u.ownerID == _localPlayerID && u.definition.activeSkill == pendingActiveSkill)
                         { activeCaster = u; break; }
+                    GlowCaster(activeCaster);
 
                     if (pendingActiveSkill.castEffectPrefab != null && activeCaster != null && unitViews.ContainsKey(activeCaster.id))
                         StartCoroutine(combatAnimator.PlaySkillEffect(pendingActiveSkill.castEffectPrefab, unitViews[activeCaster.id].transform.position));
@@ -724,6 +777,7 @@ namespace Chess.Presentation
             foreach (var deadUnit in passiveDeadUnits)
             {
                 yield return StartCoroutine(TriggerPassiveSkills(SkillTrigger.OnDeath, subject: deadUnit));
+                if (deadUnit.IsAlive) continue; // OnDeath 패시브(부활)로 살아남 — 파괴·킹 사망 처리 생략
 
                 if (unitViews.ContainsKey(deadUnit.id))
                     yield return StartCoroutine(combatAnimator.PlayDeathEffect(unitViews[deadUnit.id]));
@@ -815,6 +869,7 @@ namespace Chess.Presentation
             foreach (var deadUnit in deadUnits)
             {
                 yield return StartCoroutine(TriggerPassiveSkills(SkillTrigger.OnDeath, subject: deadUnit));
+                if (deadUnit.IsAlive) continue; // OnDeath 패시브(부활)로 살아남 — 파괴·킹 사망 처리 생략
 
                 if (unitViews.ContainsKey(deadUnit.id))
                     yield return StartCoroutine(combatAnimator.PlayDeathEffect(unitViews[deadUnit.id]));
@@ -859,6 +914,7 @@ namespace Chess.Presentation
             foreach (var deadUnit in dotDeadUnits)
             {
                 yield return StartCoroutine(TriggerPassiveSkills(SkillTrigger.OnDeath, subject: deadUnit));
+                if (deadUnit.IsAlive) continue; // OnDeath 패시브(부활)로 살아남 — 파괴·킹 사망 처리 생략
 
                 if (unitViews.ContainsKey(deadUnit.id))
                     yield return StartCoroutine(combatAnimator.PlayDeathEffect(unitViews[deadUnit.id]));
@@ -893,6 +949,7 @@ namespace Chess.Presentation
                 {
                     extraActionUnit.ConsumeExtraAction();
                     hasMovedThisTurn = false;
+                    turnManager.turnUI?.RestartTimer();   // 추가 행동도 시간 제한 적용
 
                     if (turnManager.CurrentPlayer == _localPlayerID)
                     {
@@ -949,16 +1006,29 @@ namespace Chess.Presentation
                 {
                     if (skill == null || skill.skillType != SkillType.Passive) continue;
 
-                    // Always + Buff 스킬: OnTurnStart 시 VFX만 재생 (효과는 stat 계산에서 상시 적용)
+                    // 상시(Always) 스킬: 턴 시작마다 '지금 적용 중'임을 보여주는 연출 (효과 자체는 스탯 계산에서 상시 적용)
+                    // 시전자 빛남 → 효과를 받는 기물마다 이펙트 + 수치 팝업. 받는 기물이 없으면(오라 범위 비어 있음) 연출 생략
                     if (trigger == SkillTrigger.OnTurnStart && skill.trigger == SkillTrigger.Always
-                        && (skill.effectType == SkillEffectType.Buff || skill.effectType == SkillEffectType.FixedBuff))
+                        && (skill.effectType == SkillEffectType.Buff || skill.effectType == SkillEffectType.Debuff
+                            || skill.effectType == SkillEffectType.FixedBuff))
                     {
+                        var receivers = skill.effectType == SkillEffectType.FixedBuff
+                            ? new List<UnitState> { unit }
+                            : board.GetAllUnits().Where(u => u.IsReceivingAlways(unit, skill)).ToList();
+                        if (receivers.Count == 0) continue;
+
+                        GlowCaster(unit);
                         if (skill.castEffectPrefab != null && unitViews.ContainsKey(unit.id))
                             yield return StartCoroutine(combatAnimator.PlaySkillEffect(skill.castEffectPrefab, unitViews[unit.id].transform.position));
-                        if (skill.hitEffectPrefab != null && unitViews.ContainsKey(unit.id))
+                        foreach (var r in receivers)
                         {
-                            StartCoroutine(combatAnimator.PlaySkillEffect(skill.hitEffectPrefab, unitViews[unit.id].transform.position));
-                            anyHitEffect = true;
+                            if (!unitViews.TryGetValue(r.id, out UnitView rv)) continue;
+                            if (skill.hitEffectPrefab != null)
+                            {
+                                StartCoroutine(combatAnimator.PlaySkillEffect(skill.hitEffectPrefab, rv.transform.position));
+                                anyHitEffect = true;
+                            }
+                            combatAnimator.SpawnBuffPopup(skill, rv.transform.position);
                         }
                         anyFired = true;
                         continue;
@@ -978,6 +1048,7 @@ namespace Chess.Presentation
                     if (skill.isOneTimeUse)
                     {
                         if (unit.firstAttackUsed) continue; // 이미 발동됨 — VFX 스킵
+                        GlowCaster(unit);
                         if (skill.castEffectPrefab != null && unitViews.ContainsKey(unit.id))
                             yield return StartCoroutine(combatAnimator.PlaySkillEffect(skill.castEffectPrefab, unitViews[unit.id].transform.position));
                         if (skill.hitEffectPrefab != null)
@@ -1011,11 +1082,19 @@ namespace Chess.Presentation
                             hpBefore[u.id] = u.currentHP;
 
                         var hitTargets = SkillExecutor.ExecutePassive(skill, unit, board, contextUnit, allowDead);
+                        if (hitTargets.Count > 0) GlowCaster(unit);
 
                         // 타겟별 HP 변화 → 데미지 팝업 / 버프 팝업
                         foreach (var t in hitTargets)
                         {
                             if (!hpBefore.ContainsKey(t.id) || !unitViews.ContainsKey(t.id)) continue;
+                            if (skill.effectType == SkillEffectType.Revive)
+                            {
+                                // 0 → 1 HP 변화를 피해 숫자로 띄우지 않고 '부활' 표시 (이미 사용한 경우 표시 없음)
+                                if (hpBefore[t.id] <= 0 && t.IsAlive)
+                                    combatAnimator.SpawnBuffPopup(skill, unitViews[t.id].transform.position);
+                                continue;
+                            }
                             int delta = hpBefore[t.id] - t.currentHP;
                             if (delta != 0)
                                 combatAnimator.SpawnDamagePopup(Mathf.Abs(delta), unitViews[t.id].transform.position);
@@ -1108,6 +1187,7 @@ namespace Chess.Presentation
                         if (delta != 0) combatAnimator.SpawnDamagePopup(Mathf.Abs(delta), unitViews[target.id].transform.position);
                         else combatAnimator.SpawnBuffPopup(skill, unitViews[target.id].transform.position);
                     }
+                    GlowCaster(caster);
                     if (skill.castEffectPrefab != null && unitViews.ContainsKey(caster.id))
                         StartCoroutine(combatAnimator.PlaySkillEffect(skill.castEffectPrefab, unitViews[caster.id].transform.position));
                     if (skill.hitEffectPrefab != null && unitViews.ContainsKey(target.id))
@@ -1139,6 +1219,7 @@ namespace Chess.Presentation
                         if (delta != 0) combatAnimator.SpawnDamagePopup(Mathf.Abs(delta), unitViews[passiveSkillSelectedTarget.id].transform.position);
                         else combatAnimator.SpawnBuffPopup(skill, unitViews[passiveSkillSelectedTarget.id].transform.position);
                     }
+                    GlowCaster(caster);
                     if (skill.castEffectPrefab != null && unitViews.ContainsKey(caster.id))
                         StartCoroutine(combatAnimator.PlaySkillEffect(skill.castEffectPrefab, unitViews[caster.id].transform.position));
                     if (skill.hitEffectPrefab != null && unitViews.ContainsKey(passiveSkillSelectedTarget.id))
@@ -1173,6 +1254,7 @@ namespace Chess.Presentation
                     if (delta != 0) combatAnimator.SpawnDamagePopup(Mathf.Abs(delta), unitViews[passiveSkillSelectedTarget.id].transform.position);
                     else combatAnimator.SpawnBuffPopup(skill, unitViews[passiveSkillSelectedTarget.id].transform.position);
                 }
+                GlowCaster(caster);
                 if (skill.castEffectPrefab != null && unitViews.ContainsKey(caster.id))
                     StartCoroutine(combatAnimator.PlaySkillEffect(skill.castEffectPrefab, unitViews[caster.id].transform.position));
                 if (skill.hitEffectPrefab != null && unitViews.ContainsKey(passiveSkillSelectedTarget.id))
@@ -1200,6 +1282,7 @@ namespace Chess.Presentation
             if (targetUnitId == -1)
             {
                 // Range 스킬: 시전자 ownerID 기준으로 타겟 결정
+                GlowCaster(board.GetAllUnits().FirstOrDefault(u => u.IsAlive && u.ownerID == senderPlayerID && u.definition.activeSkill == skill));
                 SkillExecutor.ExecuteActive(skill, board, senderPlayerID);
                 _moveLogs.Add(new MoveLog { turn = _turnCount++, playerID = senderPlayerID, eventType = "skill_range", skillName = skillName, targetUnitId = -1 });
             }
@@ -1218,6 +1301,7 @@ namespace Chess.Presentation
                     Debug.LogWarning($"[GameManager] ReceiveActiveSkill: targetUnitId={targetUnitId} 없음");
                     return;
                 }
+                GlowCaster(caster);
                 SkillExecutor.ExecuteActiveSingle(skill, target, board, caster);
                 _moveLogs.Add(new MoveLog { turn = _turnCount++, playerID = senderPlayerID, eventType = "skill_single", skillName = skillName, targetUnitId = targetUnitId });
             }
@@ -1365,12 +1449,20 @@ namespace Chess.Presentation
 
             UnitView view = viewObj.GetComponent<UnitView>();
             view.buffIconConfig = buffIconConfig;
+            view.isAlly = owner == _localPlayerID;
             view.Initialize(unit);
             // 적군(owner=1)은 스프라이트를 좌우 반전해 팀 구분
             // IsFlipped(Player 2 화면)이면 전체 반전 — 위에 있는 상대 유닛이 반대쪽을 보도록
             view.spriteRenderer.flipX = (owner == 1) ^ BoardVisualizer.IsFlipped;
 
             unitViews[unit.id] = view;
+        }
+
+        /// <summary>스킬 시전자 표시 — 기물이 잠깐 금색으로 빛남</summary>
+        void GlowCaster(UnitState caster)
+        {
+            if (caster != null && unitViews.TryGetValue(caster.id, out UnitView view) && view != null)
+                view.PlayCastGlow();
         }
 
         void DestroyUnit(UnitState unit)

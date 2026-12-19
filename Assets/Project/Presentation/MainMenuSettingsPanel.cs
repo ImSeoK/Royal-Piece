@@ -57,7 +57,13 @@ namespace Chess.Presentation
             if (bgmSlider != null) bgmSlider.onValueChanged.AddListener(OnBGMChanged);
             if (sfxSlider != null) sfxSlider.onValueChanged.AddListener(OnSFXChanged);
 
-            if (versionText != null) versionText.text = $"Royal Piece  v{Application.version}";
+            if (versionText != null)
+            {
+                string code = GetBuildCode();
+                versionText.text = code != null
+                    ? $"Royal Piece  v{Application.version} (빌드 {code})"
+                    : $"Royal Piece  v{Application.version}";
+            }
         }
 
         public void Open()
@@ -189,6 +195,27 @@ namespace Chess.Presentation
         {
             Chess.Core.FirebaseManager.Instance?.SignOut();
             SceneManager.LoadScene("Login");
+        }
+
+        /// <summary>
+        /// 안드로이드 빌드 번호(Bundle Version Code) — 같은 버전 이름으로 여러 번 빌드해도 구분되도록 표시.
+        /// 에디터·실패 시 null.
+        /// </summary>
+        static string GetBuildCode()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var pm = activity.Call<AndroidJavaObject>("getPackageManager"))
+                using (var info = pm.Call<AndroidJavaObject>("getPackageInfo", activity.Call<string>("getPackageName"), 0))
+                    return info.Get<int>("versionCode").ToString();
+            }
+            catch { return null; }
+#else
+            return null;
+#endif
         }
     }
 }

@@ -216,6 +216,21 @@ namespace Chess.Core
 
         // ─── 로그인 방법 ───────────────────────────────────────────
 
+        /// <summary>
+        /// GoogleSignIn 설정은 최초 1회만 — 플러그인이 인스턴스 생성 후 새 설정 객체를 넣으면 예외를 냄
+        /// (이전엔 매 시도마다 새로 넣어 두 번째 로그인부터 실패 신호 없이 멈춤)
+        /// </summary>
+        void EnsureGoogleConfig()
+        {
+            if (GoogleSignIn.Configuration != null) return;
+            GoogleSignIn.Configuration = new GoogleSignInConfiguration
+            {
+                WebClientId    = googleWebClientId,
+                RequestIdToken = true,
+                UseGameSignIn  = false,
+            };
+        }
+
         /// <summary>Google 계정으로 로그인</summary>
         public async Task SignInWithGoogleAsync()
         {
@@ -225,15 +240,9 @@ namespace Chess.Core
                 return;
             }
 
-            GoogleSignIn.Configuration = new GoogleSignInConfiguration
-            {
-                WebClientId    = googleWebClientId,
-                RequestIdToken = true,
-                UseGameSignIn  = false,
-            };
-
             try
             {
+                EnsureGoogleConfig();
                 GoogleSignInUser googleUser = await GoogleSignIn.DefaultInstance.SignIn();
                 Credential credential = GoogleAuthProvider.GetCredential(googleUser.IdToken, null);
                 await SignInWithFirebaseCredentialAsync(credential);
@@ -260,15 +269,9 @@ namespace Chess.Core
                 return;
             }
 
-            GoogleSignIn.Configuration = new GoogleSignInConfiguration
-            {
-                WebClientId    = googleWebClientId,
-                RequestIdToken = true,
-                UseGameSignIn  = false,
-            };
-
             try
             {
+                EnsureGoogleConfig();
                 GoogleSignInUser googleUser = await GoogleSignIn.DefaultInstance.SignIn();
                 Credential credential = GoogleAuthProvider.GetCredential(googleUser.IdToken, null);
                 var result = await _auth.CurrentUser.LinkWithCredentialAsync(credential);

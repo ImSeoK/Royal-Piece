@@ -28,6 +28,12 @@ namespace Chess.Presentation
         private Coroutine timerCoroutine;
         private bool isMyTurn;
 
+        /// <summary>턴 시간이 0초가 됐을 때 (GameManager가 무작위 이동 처리)</summary>
+        public event System.Action OnTimeUp;
+
+        /// <summary>같은 턴 안에서 타이머만 다시 시작 (추가 행동 등)</summary>
+        public void RestartTimer() => StartTimer();
+
         public void UpdateTurn(PlayerData playerData)
         {
             isMyTurn = playerData.playerID == 0;
@@ -114,6 +120,8 @@ namespace Chess.Presentation
                 timerText.text = "0";
                 timerText.color = dangerColor;
             }
+            timerCoroutine = null;
+            OnTimeUp?.Invoke();
         }
     }
 }

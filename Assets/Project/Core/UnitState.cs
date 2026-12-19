@@ -19,6 +19,7 @@ namespace Chess.Core
         public bool IsMovementLocked => activeBuffs.Exists(b => b.statType == StatType.MovementLock);
         public int extraActionsAvailable = 0;
         public bool firstAttackUsed = false; // 3-2: 게임당 1회 한정 패시브 추적
+        public bool reviveUsed = false;      // Revive: 게임당 1회
         public bool HasExtraAction => extraActionsAvailable > 0;
         public void GrantExtraAction() { extraActionsAvailable++; }
         public void ConsumeExtraAction() { if (extraActionsAvailable > 0) extraActionsAvailable--; }
@@ -59,6 +60,9 @@ namespace Chess.Core
             return modifier;
         }
 
+        /// <summary>상시(Always) 패시브로 이 유닛에 적용 중인 보정값 (표시용 공개 조회)</summary>
+        public int GetAlwaysModifierFor(StatType statType) => GetAlwaysModifier(statType);
+
         // Always 패시브 보정값 반환 — dirty 시에만 전체 재계산
         private int GetAlwaysModifier(StatType statType)
         {
@@ -79,23 +83,8 @@ namespace Chess.Core
                 if (other.definition.passiveSkills == null) continue;
                 foreach (var skill in other.definition.passiveSkills)
                 {
-                    if (skill == null) continue;
-                    if (skill.trigger != SkillTrigger.Always) continue;
-                    if (skill.effectType != SkillEffectType.Buff &&
-                        skill.effectType != SkillEffectType.Debuff) continue;
-                    // 자기 자신 스킬은 Self 타겟팅만 허용 (non-Self는 다른 유닛 오라 용)
-                    if (other == this && skill.auraRange != SkillAuraRange.Self) continue;
-                    if (!other.IsHPInRange(skill.hpConditionMin / 100f, skill.hpConditionMax / 100f)) continue;
-                    if (!IsInAuraRange(other, skill)) continue;
-
+                    if (!IsReceivingAlways(other, skill)) continue;
                     bool isBuff = skill.effectType == SkillEffectType.Buff;
-                    bool sameTeam = ownerID == other.ownerID;
-                    if (isBuff && !sameTeam) continue;
-                    // self-targeting debuff(auraRange=Self)은 자기 자신에게 적용 허용 (3-3 제피로스)
-                    if (!isBuff && sameTeam && skill.auraRange != SkillAuraRange.Self) continue;
-
-                    // requiresHighestSpeed 스킬은 전투 시점에 GameManager에서 처리
-                    if (skill.requiresHighestSpeed) continue;
 
                     // DamageReceived: 양수=취약/음수=저항 → Buff는 음수, Debuff는 양수
                     int delta = isBuff ? skill.power : -skill.power;
@@ -107,6 +96,32 @@ namespace Chess.Core
             }
             _isDirty = false;
             _isRebuildingCache = false;
+        }
+
+        /// <summary>
+        /// caster의 상시(Always) Buff/Debuff 패시브가 지금 이 유닛에 적용되는지.
+        /// 스탯 계산과 턴 시작 연출(누가 효과를 받는지 표시)이 같은 판정을 씀.
+        /// </summary>
+        public bool IsReceivingAlways(UnitState caster, SkillDefinition skill)
+        {
+            if (skill == null || caster == null || !caster.IsAlive || !IsAlive) return false;
+            if (skill.trigger != SkillTrigger.Always) return false;
+            if (skill.effectType != SkillEffectType.Buff &&
+                skill.effectType != SkillEffectType.Debuff) return false;
+            // 자기 자신 스킬은 Self 타겟팅만 허용 (non-Self는 다른 유닛 오라 용)
+            if (caster == this && skill.auraRange != SkillAuraRange.Self) return false;
+            if (!caster.IsHPInRange(skill.hpConditionMin / 100f, skill.hpConditionMax / 100f)) return false;
+            if (!IsInAuraRange(caster, skill)) return false;
+
+            bool isBuff = skill.effectType == SkillEffectType.Buff;
+            bool sameTeam = ownerID == caster.ownerID;
+            if (isBuff && !sameTeam) return false;
+            // self-targeting debuff(auraRange=Self)은 자기 자신에게 적용 허용 (3-3 제피로스)
+            if (!isBuff && sameTeam && skill.auraRange != SkillAuraRange.Self) return false;
+
+            // requiresHighestSpeed 스킬은 전투 시점에 GameManager에서 처리
+            if (skill.requiresHighestSpeed) return false;
+            return true;
         }
 
         private bool IsInAuraRange(UnitState caster, SkillDefinition skill)
