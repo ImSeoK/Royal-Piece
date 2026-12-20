@@ -64,31 +64,47 @@ namespace Chess.Presentation
             UpdateVisuals();
         }
 
+        // ─── 체력바·버프 아이콘 공용 홀더 ───────────────────────────
+        // 기물 배율(displayScale)·연출 크기 변화와 무관하게 월드 고정 크기·위치로 그리기 위해
+        // 기물 루트의 역배율을 가진 홀더에 붙인다. 홀더 안 좌표 = 월드 단위(칸 1개 = 1).
+        const float worldBarWidth  = 0.9f;
+        const float worldBarHeight = 0.08f;
+        const float worldBarY      = -0.545f;   // 칸 중심 기준 체력바 중심 높이 (모든 기물 공통)
+        Transform _overlay;
+
+        void EnsureOverlay()
+        {
+            if (_overlay != null) return;
+            var go = new GameObject("Overlay");
+            _overlay = go.transform;
+            _overlay.SetParent(transform, false);
+            _overlay.localPosition = Vector3.zero;
+            SyncOverlayScale();
+        }
+
+        void SyncOverlayScale()
+        {
+            if (_overlay == null) return;
+            Vector3 p = transform.localScale;
+            _overlay.localScale = new Vector3(1f / Mathf.Max(0.0001f, p.x), 1f / Mathf.Max(0.0001f, p.y), 1f);
+        }
+
+        // 시전 빛·사망 연출로 루트 크기가 변해도 체력바는 그대로
+        void LateUpdate() => SyncOverlayScale();
+
         void CreateHPBar()
         {
             if (spriteRenderer.sprite == null) return;
-
-            Sprite white = _whiteSprite;
-            float parentScale = transform.localScale.x;
-            float halfH = spriteRenderer.sprite.bounds.extents.y;
-
-            // 월드 고정 크기 상수 (조절 필요 시 이 값만 변경)
-            const float worldBarWidth  = 0.9f;
-            const float worldBarHeight = 0.08f;
-            const float worldBarOffset = 0.12f; // 스프라이트 하단에서 아래 여백
-
-            float barWidth  = worldBarWidth  / parentScale;
-            float barHeight = worldBarHeight / parentScale;
-            float barY      = -halfH - worldBarOffset / parentScale;
+            EnsureOverlay();
 
             // 배경 바
             GameObject bgObj = new GameObject("HPBar_BG");
-            bgObj.transform.SetParent(transform, false);
-            bgObj.transform.localPosition = new Vector3(0f, barY, 0f);
-            bgObj.transform.localScale = new Vector3(barWidth, barHeight, 1f);
+            bgObj.transform.SetParent(_overlay, false);
+            bgObj.transform.localPosition = new Vector3(0f, worldBarY, 0f);
+            bgObj.transform.localScale = new Vector3(worldBarWidth, worldBarHeight, 1f);
 
             hpBarBg = bgObj.AddComponent<SpriteRenderer>();
-            hpBarBg.sprite = white;
+            hpBarBg.sprite = _whiteSprite;
             hpBarBg.color = HPBarBgColor;
             hpBarBg.sortingOrder = 5;
 
@@ -181,18 +197,11 @@ namespace Chess.Presentation
             if (entries.Count == 0) return;
 
             int count = Mathf.Min(entries.Count, maxIndicators);
-            float parentScale = transform.localScale.x;
-            float halfH = spriteRenderer.sprite.bounds.extents.y;
+            EnsureOverlay();
 
-
-            const float worldBarOffset = 0.12f;
-            const float worldBarHeight = 0.08f;
-            float barY = -halfH - worldBarOffset / parentScale;
-            float indicatorLocalY = barY - (worldBarHeight * 0.5f + worldIndicatorGap + worldIndicatorSize * 0.5f) / parentScale;
-            float indicatorLocalSize    = worldIndicatorSize    / parentScale;
-            float indicatorLocalSpacing = worldIndicatorSpacing / parentScale;
-            // border는 항상 _whiteSprite(PPU=1, extents=0.5) 기준 → 0.5f * indicatorLocalSize
-            float startX = -(0.9f / 2f) / parentScale + 0.5f * indicatorLocalSize;
+            // 체력바 바로 아래 한 줄 (월드 단위, 홀더 기준)
+            float indicatorY = worldBarY - (worldBarHeight * 0.5f + worldIndicatorGap + worldIndicatorSize * 0.5f);
+            float startX = -worldBarWidth / 2f + 0.5f * worldIndicatorSize;
 
             const float symbolFraction = 0.72f;
 
@@ -202,9 +211,9 @@ namespace Chess.Presentation
 
                 // 컨테이너
                 GameObject go = new GameObject($"Indicator_{i}");
-                go.transform.SetParent(transform, false);
-                go.transform.localPosition = new Vector3(startX + i * indicatorLocalSpacing, indicatorLocalY, 0f);
-                go.transform.localScale = new Vector3(indicatorLocalSize, indicatorLocalSize, 1f);
+                go.transform.SetParent(_overlay, false);
+                go.transform.localPosition = new Vector3(startX + i * worldIndicatorSpacing, indicatorY, 0f);
+                go.transform.localScale = new Vector3(worldIndicatorSize, worldIndicatorSize, 1f);
 
                 // 테두리 (버프 색)
                 GameObject border = new GameObject("Border");

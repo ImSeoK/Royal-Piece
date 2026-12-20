@@ -9,6 +9,9 @@ namespace Chess.Core
         public string playerName;
         public bool isAI;
 
+        /// <summary>랭크 점수 (표시용). -1 = 모름/표시 안 함</summary>
+        public int rankPoints = -1;
+
         // Phase 1: 전적
         public int wins;
         public int losses;

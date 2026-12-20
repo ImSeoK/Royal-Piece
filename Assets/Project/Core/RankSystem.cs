@@ -31,9 +31,11 @@ namespace Chess.Core
         /// <summary>이번 판 결과 예상 점수 변화 (표시용)</summary>
         public static int PredictDelta(bool win) => EconomyConfig.PredictRankDelta(win, GetPoints(), GetStreak());
 
-        public static string GetRankName()
+        public static string GetRankName() => GetRankName(GetPoints());
+
+        /// <summary>주어진 점수의 등급 이름 (상대 표시용)</summary>
+        public static string GetRankName(int pts)
         {
-            int pts = GetPoints();
             if (pts >= 1200) return "S";
             if (pts >= 1100) return "A1";
             if (pts >= 1000) return "A2";
@@ -50,9 +52,11 @@ namespace Chess.Core
         }
 
         /// <summary>등급 알파벳만 반환 (S/A/B/C/D)</summary>
-        public static string GetTierLetter()
+        public static string GetTierLetter() => GetTierLetter(GetPoints());
+
+        public static string GetTierLetter(int pts)
         {
-            string rank = GetRankName();
+            string rank = GetRankName(pts);
             return rank.Length > 0 ? rank[0].ToString() : "D";
         }
 
@@ -74,9 +78,11 @@ namespace Chess.Core
         }
 
         /// <summary>등급별 뱃지 색상</summary>
-        public static Color GetTierColor()
+        public static Color GetTierColor() => GetTierColor(GetPoints());
+
+        public static Color GetTierColor(int pts)
         {
-            switch (GetTierLetter())
+            switch (GetTierLetter(pts))
             {
                 case "S": return HexToColor("#C9913A");
                 case "A": return HexToColor("#B57BFF");

@@ -18,6 +18,8 @@ namespace Chess.Presentation
         public List<int>    customUnitEnhanceLevels = new List<int>();
         public List<string> activeSkillNames        = new List<string>();
         public string firebaseUID;
+        public string nickname;          // 표시용 (상대 정보 패널)
+        public int    rankPoints = -1;   // 표시용 — 실제 점수는 서버 관리
     }
 
     /// <summary>
@@ -38,6 +40,10 @@ namespace Chess.Presentation
         /// <summary>플레이어별 Firebase UID. 덱 교환 완료 후 확정.</summary>
         public string GetPlayerUID(int playerID) => playerID == 0 ? _player0UID : _player1UID;
 
+        /// <summary>플레이어별 표시 이름·랭크 점수 (덱과 함께 교환, 표시용)</summary>
+        public string GetPlayerName(int playerID) => playerID == 0 ? _player0Name : _player1Name;
+        public int GetPlayerRankPoints(int playerID) => playerID == 0 ? _player0Rank : _player1Rank;
+
         PlayerDeck _deck0;
         PlayerDeck _deck1;
         bool _gameStarted;
@@ -45,6 +51,8 @@ namespace Chess.Presentation
         bool   _opponentHasMyDeck;   // 상대가 내 덱을 받았다고 알려 왔는지
         string _player0UID;
         string _player1UID;
+        string _player0Name, _player1Name;
+        int    _player0Rank = -1, _player1Rank = -1;
 
         const float DECK_RESEND_INTERVAL = 1f;   // 상대 확인이 올 때까지 재전송 주기(초)
         const int   DECK_RESEND_MAX      = 20;   // 최대 재전송 횟수 (약 20초)
@@ -79,6 +87,8 @@ namespace Chess.Presentation
                 customUnitEnhanceLevels = myDeck.customUnitEnhanceLevels.ToList(),
                 activeSkillNames       = myDeck.selectedActiveSkills.Select(s => s.skillName).ToList(),
                 firebaseUID            = Chess.Core.FirebaseManager.Instance?.UID ?? "",
+                nickname               = PlayerPrefs.GetString(Chess.Core.FirebaseManager.AccountKey("player_name"), ""),
+                rankPoints             = Chess.Core.RankSystem.GetPoints(),
             };
 
             _myDeckJson = JsonUtility.ToJson(data);
@@ -146,8 +156,8 @@ namespace Chess.Presentation
         {
             var data = JsonUtility.FromJson<DeckNetworkData>(deckJson);
             var deck = BuildDeck(data);
-            if (playerID == 0) { _deck0 = deck; _player0UID = data.firebaseUID; }
-            else               { _deck1 = deck; _player1UID = data.firebaseUID; }
+            if (playerID == 0) { _deck0 = deck; _player0UID = data.firebaseUID; _player0Name = data.nickname; _player0Rank = data.rankPoints; }
+            else               { _deck1 = deck; _player1UID = data.firebaseUID; _player1Name = data.nickname; _player1Rank = data.rankPoints; }
         }
 
         /// <summary>이동 실행을 전체 브로드캐스트. 자기 자신이 보낸 것은 이미 로컬 실행되었으므로 수신 시 스킵.</summary>

@@ -28,6 +28,9 @@ namespace Chess.Presentation
         private Coroutine timerCoroutine;
         private bool isMyTurn;
 
+        /// <summary>이 기기의 플레이어 번호 (온라인 Player 2 = 1). 턴 표시 전에 GameManager가 설정</summary>
+        [System.NonSerialized] public int localPlayerID = 0;
+
         /// <summary>턴 시간이 0초가 됐을 때 (GameManager가 무작위 이동 처리)</summary>
         public event System.Action OnTimeUp;
 
@@ -36,7 +39,7 @@ namespace Chess.Presentation
 
         public void UpdateTurn(PlayerData playerData)
         {
-            isMyTurn = playerData.playerID == 0;
+            isMyTurn = playerData.playerID == localPlayerID;
             Color c = isMyTurn ? myColor : enemyColor;
 
             if (turnText != null)
@@ -54,7 +57,7 @@ namespace Chess.Presentation
 
         public void UpdateTurn(int currentPlayer, bool isAI)
         {
-            isMyTurn = currentPlayer == 0;
+            isMyTurn = currentPlayer == localPlayerID;
             Color c = isMyTurn ? myColor : enemyColor;
 
             if (turnText != null)

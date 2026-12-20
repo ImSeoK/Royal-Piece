@@ -19,10 +19,24 @@ namespace Chess.Presentation
                 playerNameText.text = playerData.GetDisplayName();
             }
 
-            // 전적
+            // 둘째 줄: 랭크 등급 · 점수 (등급 색). AI는 "AI 대전"
             if (recordText != null)
             {
-                recordText.text = playerData.GetRecord();
+                if (playerData.isAI)
+                {
+                    recordText.text  = "AI 대전";
+                    recordText.color = Color.white;
+                }
+                else if (playerData.rankPoints >= 0)
+                {
+                    int pts = playerData.rankPoints;
+                    recordText.text  = $"{RankSystem.GetRankName(pts)} · {pts}pt";
+                    recordText.color = RankSystem.GetTierColor(pts);
+                }
+                else
+                {
+                    recordText.text = "";
+                }
             }
         }
     }

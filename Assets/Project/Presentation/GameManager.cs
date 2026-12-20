@@ -142,6 +142,7 @@ namespace Chess.Presentation
             Debug.Log($"[GameManager] 온라인 덱 준비 완료 LocalPlayer={localPlayerID} IsFlipped={BoardVisualizer.IsFlipped}");
             // 상대 덱은 게임 시작 전에 받은 그대로 기록 (결과 보고 때 서버가 상대가 등록한 덱과 대조)
             _opponentDeckSeen = DeckToServer(localPlayerID == 0 ? p1Deck : p0Deck, null);
+            if (turnManager.turnUI != null) turnManager.turnUI.localPlayerID = localPlayerID;
             InitializeGame();
             _registerTask = RegisterMatch();
         }
@@ -333,12 +334,41 @@ namespace Chess.Presentation
                 Debug.LogError("[Deck] PlayerDeck not assigned!");
             }
 
-            myPlayerInfoUI?.UpdateInfo(turnManager.Player0Data);
-            enemyPlayerInfoUI?.UpdateInfo(turnManager.Player1Data);
+            RefreshPlayerInfoUI();
 
             SetupSkillSlots();
             AudioManager.Instance?.Play("sfx_battle_start");
             UpdateMatchCountText();
+        }
+
+        /// <summary>
+        /// 플레이어 정보 패널 갱신. 내 칸 = 이 기기 플레이어(_localPlayerID), 상대 칸 = 반대쪽.
+        /// 이름·랭크: 나는 기기 값, 온라인 상대는 덱 교환 때 받은 값(표시용), AI는 "AI".
+        /// </summary>
+        void RefreshPlayerInfoUI()
+        {
+            var me    = turnManager.GetPlayerData(_localPlayerID);
+            var enemy = turnManager.GetPlayerData(1 - _localPlayerID);
+            if (me == null || enemy == null) return;
+
+            if (!turnManager.IsSpectatorMode)
+            {
+                string myName = PlayerPrefs.GetString(FirebaseManager.AccountKey("player_name"), "");
+                if (!string.IsNullOrEmpty(myName)) me.playerName = myName;
+                me.rankPoints = RankSystem.GetPoints();
+            }
+
+            if (_isOnlineMode && NetworkGameBridge.Instance != null)
+            {
+                int oppID = 1 - _localPlayerID;
+                string oppName = NetworkGameBridge.Instance.GetPlayerName(oppID);
+                enemy.playerName = string.IsNullOrEmpty(oppName) ? "상대" : oppName;
+                enemy.rankPoints = NetworkGameBridge.Instance.GetPlayerRankPoints(oppID);
+                enemy.isAI       = false;
+            }
+
+            myPlayerInfoUI?.UpdateInfo(me);
+            enemyPlayerInfoUI?.UpdateInfo(enemy);
         }
 
         PlayerDeck GenerateAIDeck()
@@ -1532,8 +1562,7 @@ namespace Chess.Presentation
             var loser = turnManager.GetPlayerData(deadKing.ownerID);
             winner.wins++;
             loser.losses++;
-            myPlayerInfoUI?.UpdateInfo(turnManager.Player0Data);
-            enemyPlayerInfoUI?.UpdateInfo(turnManager.Player1Data);
+            RefreshPlayerInfoUI();
 
             matchWinners.Add(winnerID);
             completedMatches++;
@@ -1589,8 +1618,7 @@ namespace Chess.Presentation
 
             turnManager.ReinitializeForMatch(board);
 
-            myPlayerInfoUI?.UpdateInfo(turnManager.Player0Data);
-            enemyPlayerInfoUI?.UpdateInfo(turnManager.Player1Data);
+            RefreshPlayerInfoUI();
 
             UpdateMatchCountText();
             enabled = true;
