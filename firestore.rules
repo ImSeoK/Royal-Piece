@@ -27,9 +27,9 @@ service cloud.firestore {
       }
     }
 
-    // ─── 설정 (경제 수치 등) — 읽기만 ────────────────────────────
+    // ─── 설정 (경제 수치·앱 최소 버전) — 읽기만 ─────────────────
     match /config/{doc} {
-      allow read: if signedIn() && doc == "economy";
+      allow read: if signedIn() && doc in ["economy", "app"];
       allow write: if false;
     }
 

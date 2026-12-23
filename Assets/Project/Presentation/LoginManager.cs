@@ -24,6 +24,7 @@ namespace Chess.Presentation
 
         bool _waitingForTouch;
         bool _buttonFlowStarted;
+        bool _proceeding;
 
         void Start()
         {
@@ -178,7 +179,36 @@ namespace Chess.Presentation
         void ProceedToMain()
         {
             _waitingForTouch = false;
-            StartCoroutine(FadeAndLoad());
+            if (_proceeding) return;
+            _proceeding = true;
+            StartCoroutine(CheckVersionThenLoad());
+        }
+
+        /// <summary>
+        /// 강제 업데이트 검사: 서버 최소 빌드 번호(config/app.minVersionCode)보다 낮으면 안내 팝업으로 진행 차단.
+        /// 에디터(빌드 번호 0)·읽기 실패·응답 지연(5초)은 통과 — 서버 문제로 접속이 막히지 않게.
+        /// </summary>
+        IEnumerator CheckVersionThenLoad()
+        {
+            int myCode = AppVersionInfo.VersionCode;
+            var fm = FirebaseManager.Instance;
+            if (myCode > 0 && fm != null)
+            {
+                SetStatus("버전 확인 중...");
+                var task = fm.GetMinVersionCodeAsync();
+                float deadline = Time.realtimeSinceStartup + 5f;
+                while (!task.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+                SetStatus("");
+
+                int min = task.IsCompleted && !task.IsFaulted ? task.Result : 0;
+                if (myCode < min)
+                {
+                    Debug.Log($"[Login] 업데이트 필요: 내 빌드 {myCode} < 최소 {min}");
+                    UpdateRequiredPopup.Show();
+                    yield break;   // 진행 차단 (_proceeding 유지 → 다시 터치해도 넘어가지 않음)
+                }
+            }
+            yield return FadeAndLoad();
         }
 
         IEnumerator FadeAndLoad()

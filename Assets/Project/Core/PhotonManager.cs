@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Fusion;
 using Fusion.Sockets;
+using Fusion.Photon.Realtime;
 
 namespace Chess.Core
 {
@@ -39,6 +40,13 @@ namespace Chess.Core
         int  _tolerance;          // 현재 허용 점수 차 (0 → 100 → 200 → ...)
         bool _migrating;          // 세션 전환 중 플래그 (중복 방지)
         Coroutine _expandRoutine;
+
+        /// <summary>
+        /// 대전 규칙 버전. 전투 규칙·동기화 데이터가 바뀌어 구버전과 같이 두면 디싱크가 나는 업데이트일 때만 올린다.
+        /// Photon AppVersion으로 쓰여 버전이 다르면 서로 세션을 아예 보지 못한다 (구버전 빌드 = 빈 AppVersion).
+        /// UI·버그 수정만 있는 업데이트는 올리지 않음 → 구·신 버전끼리 계속 매칭됨.
+        /// </summary>
+        public const string MATCH_RULE_VERSION = "r2";  // r2 = v1.0.1 (D.C 부활·시간 초과 무작위 이동)
 
         const int BUCKET_SIZE    = 100;  // 버킷 간격
         const int EXPAND_SECONDS = 60;   // 확장 주기
@@ -75,6 +83,7 @@ namespace Chess.Core
                 PlayerCount       = 2,
                 SceneManager      = _runner.GetComponent<NetworkSceneManagerDefault>(),
                 SessionProperties = props,
+                CustomPhotonAppSettings = VersionedAppSettings(),
             };
 
             Debug.Log($"[Photon] 매칭 시작: {modeKey}" + (_isRanked ? $" (점수={_myScore})" : ""));
@@ -220,6 +229,7 @@ namespace Chess.Core
                 GameMode     = Fusion.GameMode.Shared,
                 SessionName  = sessionName,
                 SceneManager = _runner.GetComponent<NetworkSceneManagerDefault>(),
+                CustomPhotonAppSettings = VersionedAppSettings(),
             };
 
             Debug.Log($"[Photon] 세션 합류: {sessionName}");
@@ -232,6 +242,15 @@ namespace Chess.Core
                 // 실패 시 일반 매칭으로 복귀
                 StartMatchmaking(GameMode.Ranked);
             }
+        }
+
+        /// <summary>전역 Photon 설정 복사본에 대전 규칙 버전을 AppVersion으로 넣는다 (매칭 풀 분리)</summary>
+        static FusionAppSettings VersionedAppSettings()
+        {
+            var settings = new FusionAppSettings();
+            PhotonAppSettings.Global.AppSettings.CopyTo(settings);
+            settings.AppVersion = MATCH_RULE_VERSION;
+            return settings;
         }
 
         async Task ShutdownRunner()

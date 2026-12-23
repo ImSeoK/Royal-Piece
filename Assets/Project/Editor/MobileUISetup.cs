@@ -40,7 +40,7 @@ public static class MobileUISetup
             var scene = EditorSceneManager.OpenScene(s.path, OpenSceneMode.Single);
             int changed = 0;
 
-            foreach (var scaler in Object.FindObjectsByType<CanvasScaler>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (var scaler in Object.FindObjectsByType<CanvasScaler>(FindObjectsInactive.Include))
             {
                 var canvas = scaler.GetComponent<Canvas>();
                 if (canvas == null || !canvas.isRootCanvas || canvas.renderMode == RenderMode.WorldSpace) continue;
@@ -73,7 +73,7 @@ public static class MobileUISetup
         var sb = new StringBuilder($"[MobileUI] 앵커 점검 — {EditorSceneManager.GetActiveScene().name}\n");
         int count = 0;
 
-        foreach (var canvas in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (var canvas in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include))
         {
             if (!canvas.isRootCanvas || canvas.renderMode == RenderMode.WorldSpace) continue;
             foreach (var rt in Children(canvas.transform, 2))
@@ -221,7 +221,7 @@ public static class MobileUISetup
             {
                 if (p.scene != sceneName) continue;
                 RectTransform target = null;
-                foreach (var rt in Object.FindObjectsByType<RectTransform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                foreach (var rt in Object.FindObjectsByType<RectTransform>(FindObjectsInactive.Include))
                     if (rt.name == p.name && rt.parent != null && rt.parent.name == p.parent) { target = rt; break; }
 
                 if (target == null) { log.Append($"- ⚠ {sceneName}: {p.parent}/{p.name} 못 찾음\n"); continue; }
@@ -320,7 +320,7 @@ public static class MobileUISetup
 
     static RectTransform FindRect(string name)
     {
-        foreach (var rt in Object.FindObjectsByType<RectTransform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (var rt in Object.FindObjectsByType<RectTransform>(FindObjectsInactive.Include))
             if (rt.name == name) return rt;
         return null;
     }

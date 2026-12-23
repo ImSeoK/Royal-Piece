@@ -27,7 +27,8 @@ MonoBehaviour:
   rarity: 0
   gachaWeight: 1
   activeSkill: {fileID: 0}
-  passiveSkills: []
+  passiveSkills:
+  - {fileID: 11400000, guid: 107e7421dc68f554ca68c5362c749ead, type: 2}
   hpEnhance: 6
   atkEnhance: 2
   spdEnhance: 2

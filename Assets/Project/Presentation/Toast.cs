@@ -107,7 +107,7 @@ namespace Chess.Presentation
         /// <summary>현재 씬 UI와 같은 폰트 사용 (Cinzel + 한글 Pretendard 대체 글꼴)</summary>
         void MatchSceneFont()
         {
-            foreach (var t in FindObjectsByType<TextMeshProUGUI>(FindObjectsSortMode.None))
+            foreach (var t in FindObjectsByType<TextMeshProUGUI>())
             {
                 if (t == _text || t.font == null) continue;
                 if (_text.font != t.font) _text.font = t.font;

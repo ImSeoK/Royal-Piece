@@ -541,6 +541,25 @@ namespace Chess.Core
             _ = UpdateClientFieldsAsync(fields);
         }
 
+        /// <summary>
+        /// 강제 업데이트 기준: Firestore config/app 의 minVersionCode (이 빌드 번호 미만은 진행 차단).
+        /// 문서·필드가 없거나 읽기 실패(오프라인 등)면 0 — 접속을 막지 않는 쪽으로 처리.
+        /// </summary>
+        public async Task<int> GetMinVersionCodeAsync()
+        {
+            if (!IsLoggedIn || !IsServerAvailable) return 0;
+            try
+            {
+                var snap = await _db.Collection("config").Document("app").GetSnapshotAsync();
+                if (snap.Exists && snap.TryGetValue("minVersionCode", out long min)) return (int)min;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[Firestore] config/app 읽기 실패 — 업데이트 검사 생략: {e.Message}");
+            }
+            return 0;
+        }
+
         async Task UpdateClientFieldsAsync(Dictionary<string, object> fields)
         {
             string uid = UID;
