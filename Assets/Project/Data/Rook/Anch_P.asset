@@ -17,7 +17,7 @@ MonoBehaviour:
     \uC788\uB294 \uC801\uC758 SPD\uB97C 3 \uAC10\uC18C\uC2DC\uD0B5\uB2C8\uB2E4."
   icon: {fileID: 7244287458096048706, guid: 90f4c358857f21f48870fcffa5769cdc, type: 3}
   skillType: 1
-  trigger: 7
+  trigger: 6
   targetType: 0
   effectType: 3
   power: 3

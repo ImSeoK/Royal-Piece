@@ -17,7 +17,7 @@ MonoBehaviour:
     20 \uC0C1\uC2B9\uD569\uB2C8\uB2E4"
   icon: {fileID: -1942946859054281032, guid: 75b9f9bcbaa81484eae6046b1b9fcc51, type: 3}
   skillType: 1
-  trigger: 7
+  trigger: 6
   targetType: 0
   effectType: 2
   power: 20

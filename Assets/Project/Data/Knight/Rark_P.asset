@@ -16,7 +16,7 @@ MonoBehaviour:
   description: "SPD\uAC00 3 \uC99D\uAC00\uD569\uB2C8\uB2E4."
   icon: {fileID: -6912863421977688626, guid: e2b78ba1428590d4c9c3f2f8f3ff7d69, type: 3}
   skillType: 1
-  trigger: 7
+  trigger: 6
   targetType: 0
   effectType: 2
   power: 3

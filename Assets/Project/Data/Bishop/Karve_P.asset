@@ -17,8 +17,8 @@ MonoBehaviour:
     2 \uC99D\uAC00\uD569\uB2C8\uB2E4."
   icon: {fileID: 1140801338296137448, guid: 30e44b368ecbc8e40a594ea442717ea2, type: 3}
   skillType: 1
-  trigger: 7
-  targetType: 1
+  trigger: 6
+  targetType: 3
   effectType: 3
   power: 2
   buffStatType: 4

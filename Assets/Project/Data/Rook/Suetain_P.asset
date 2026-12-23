@@ -16,7 +16,7 @@ MonoBehaviour:
   description: "\uBC29\uC5B4\uB825\uC774 4 \uC0C1\uC2B9\uD569\uB2C8\uB2E4."
   icon: {fileID: 1813049018936979788, guid: 9e03a8b0dfb765c40b9e6e49a6e751a6, type: 3}
   skillType: 1
-  trigger: 7
+  trigger: 6
   targetType: 0
   effectType: 2
   power: 4
