@@ -8263,6 +8263,7 @@ GameObject:
   - component: {fileID: 1989970598}
   - component: {fileID: 1989970600}
   - component: {fileID: 1989970599}
+  - component: {fileID: 1989970601}
   m_Layer: 5
   m_Name: TopPanel
   m_TagString: Untagged
@@ -8331,6 +8332,21 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1989970597}
   m_CullTransparentMesh: 1
+--- !u!114 &1989970601
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1989970597}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4bf0f0a98f7a3d44d8ecf66a607d1cf0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Chess.Presentation.TopBarBackgroundFill
+  useCustomColor: 0
+  customColor: {r: 0.067, g: 0.078, b: 0.125, a: 1}
+  overlap: 12
 --- !u!1 &2002535214
 GameObject:
   m_ObjectHideFlags: 0

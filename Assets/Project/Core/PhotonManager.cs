@@ -46,7 +46,7 @@ namespace Chess.Core
         /// Photon AppVersion으로 쓰여 버전이 다르면 서로 세션을 아예 보지 못한다 (구버전 빌드 = 빈 AppVersion).
         /// UI·버그 수정만 있는 업데이트는 올리지 않음 → 구·신 버전끼리 계속 매칭됨.
         /// </summary>
-        public const string MATCH_RULE_VERSION = "r2";  // r2 = v1.0.1 (D.C 부활·시간 초과 무작위 이동)
+        public const string MATCH_RULE_VERSION = "r3";  // r2 = v1.0.1 (D.C 부활·시간 초과 무작위 이동) / r3 = 인챈터 패시브 4종·상시 패시브 8종 Always
 
         const int BUCKET_SIZE    = 100;  // 버킷 간격
         const int EXPAND_SECONDS = 60;   // 확장 주기

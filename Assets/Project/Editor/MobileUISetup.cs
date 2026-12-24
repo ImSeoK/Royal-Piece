@@ -248,6 +248,54 @@ public static class MobileUISetup
         Debug.Log(log.ToString());
     }
 
+    // 씬별 상단 패널 (SafeArea 바로 아래, 화면 위에 붙은 바)
+    static readonly (string scene, string name)[] TopBars =
+    {
+        ("MainMenu", "TopPanel"), ("DeckBuilder", "TopPanel"), ("Inventory", "TopPanel"),
+        ("Gacha", "HUD"), ("SampleScene", "HUDBar"),
+    };
+
+    /// <summary>상단 패널에 TopBarBackgroundFill 추가 — SafeArea로 내려간 만큼 위쪽 빈 공간을 패널 색으로 채움. 여러 번 실행해도 결과 같음.</summary>
+    [MenuItem("Tools/UI/상단 패널 위 빈 공간 채우기 (전 씬)")]
+    static void AddTopBarFill()
+    {
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        string startScene = EditorSceneManager.GetActiveScene().path;
+        var log = new StringBuilder("[MobileUI] 상단 패널 위 빈 공간 채우기\n");
+
+        foreach (var s in EditorBuildSettings.scenes)
+        {
+            if (!s.enabled) continue;
+            string sceneName = System.IO.Path.GetFileNameWithoutExtension(s.path);
+            string barName = null;
+            foreach (var b in TopBars) if (b.scene == sceneName) barName = b.name;
+            if (barName == null) continue;
+
+            var scene = EditorSceneManager.OpenScene(s.path, OpenSceneMode.Single);
+            RectTransform bar = null;
+            foreach (var rt in Object.FindObjectsByType<RectTransform>(FindObjectsInactive.Include))
+                if (rt.name == barName && rt.parent != null && rt.parent.name == "SafeArea") { bar = rt; break; }
+
+            if (bar == null) { log.Append($"- ⚠ {sceneName}: SafeArea/{barName} 못 찾음\n"); continue; }
+            if (bar.GetComponent<Chess.Presentation.TopBarBackgroundFill>() != null)
+            {
+                log.Append($"- {sceneName}: {barName} 이미 적용됨\n");
+                continue;
+            }
+
+            Undo.AddComponent<Chess.Presentation.TopBarBackgroundFill>(bar.gameObject);
+            EditorUtility.SetDirty(bar.gameObject);
+            EditorSceneManager.SaveScene(scene);
+            var img = bar.GetComponent<Image>();
+            string note = img == null ? " (Image 없음 — Use Custom Color로 색 지정)"
+                        : img.color.a < 0.001f ? " (패널이 투명 — 채울 색 없음, 필요하면 Use Custom Color)" : "";
+            log.Append($"- {sceneName}: {barName} 적용{note}\n");
+        }
+
+        if (!string.IsNullOrEmpty(startScene)) EditorSceneManager.OpenScene(startScene);
+        Debug.Log(log.ToString());
+    }
+
     /// <summary>
     /// 인게임(SampleScene)·Inventory 개별 보정. 여러 번 실행해도 결과 같음.
     ///  SampleScene: 결과 화면 배경 BGPanel·BGDim이 1080×1920 고정이라 긴 화면에서 위아래가 비던 것 → 화면 전체로 늘림

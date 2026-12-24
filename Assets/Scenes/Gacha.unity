@@ -2674,6 +2674,7 @@ GameObject:
   - component: {fileID: 681830076}
   - component: {fileID: 681830078}
   - component: {fileID: 681830077}
+  - component: {fileID: 681830079}
   m_Layer: 5
   m_Name: HUD
   m_TagString: Untagged
@@ -2741,6 +2742,21 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 681830075}
   m_CullTransparentMesh: 1
+--- !u!114 &681830079
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 681830075}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4bf0f0a98f7a3d44d8ecf66a607d1cf0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Chess.Presentation.TopBarBackgroundFill
+  useCustomColor: 0
+  customColor: {r: 0.067, g: 0.078, b: 0.125, a: 1}
+  overlap: 12
 --- !u!1 &691126386
 GameObject:
   m_ObjectHideFlags: 0
@@ -2838,7 +2854,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.2, y: 0.45}
   m_AnchorMax: {x: 0.8, y: 0.85}
-  m_AnchoredPosition: {x: 0, y: -266}
+  m_AnchoredPosition: {x: 0, y: -265.99997}
   m_SizeDelta: {x: -548, y: -612}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &802879572

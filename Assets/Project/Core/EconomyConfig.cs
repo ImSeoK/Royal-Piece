@@ -81,6 +81,14 @@ namespace Chess.Core
         public static string TodayKey()
             => DateTime.UtcNow.AddHours(9 - DailyResetHourKST).ToString("yyyy-MM-dd");
 
+        /// <summary>리셋 시각 기준 그 주 월요일의 키 — 서버 weekKey와 같은 계산</summary>
+        public static string WeekKey()
+        {
+            var d = DateTime.UtcNow.AddHours(9 - DailyResetHourKST).Date;
+            int dow = ((int)d.DayOfWeek + 6) % 7;   // 월=0 … 일=6
+            return d.AddDays(-dow).ToString("yyyy-MM-dd");
+        }
+
         // ─── 서버에서 받기 ──────────────────────────────────────────
         public static async Task LoadAsync()
         {

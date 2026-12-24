@@ -58,7 +58,7 @@ namespace Chess.Presentation
         [Header("Daily Bonus")]
         public Button dailyBonusButton;
 
-        [Header("Daily Mission")]
+        [Header("Daily Mission (임무판 — 이 카드를 MainMissionBoard가 채움)")]
         public Image missionProgressFill;
         public TextMeshProUGUI missionProgressText;
 
@@ -97,7 +97,6 @@ namespace Chess.Presentation
 
                 // 서버 데이터가 바뀔 때마다 랭크·재화·데일리 UI 갱신 (실시간)
                 Chess.Core.FirebaseManager.Instance.SubscribeDataChanged(OnFirestoreDataReady);
-                DailySystem.Instance?.RecheckMail();
             }
 
             if (deckBuilderButton != null)
@@ -126,8 +125,9 @@ namespace Chess.Presentation
             UpdatePlayerCard();
             UpdateWinRate();
             UpdateRank();
+            SetupBonusCard();
             UpdateDailyBonus();
-            UpdateDailyMission();
+            SetupMissionBoard();
             UpdateDeckPreview();
         }
 
@@ -221,6 +221,13 @@ namespace Chess.Presentation
                     slots[i].sprite = GetFrameSprite(unit.rarity);
                     slots[i].color  = Color.white;
 
+                    // 카드 프레임 이미지는 크게 그릴 때용이라 100px 슬롯에선 테두리가 사라짐 → 희귀도 색 테두리를 따로 두름
+                    var edge = slots[i].GetComponent<Outline>();
+                    if (edge == null) edge = slots[i].gameObject.AddComponent<Outline>();
+                    edge.effectColor    = GetRarityEdgeColor(unit.rarity);
+                    edge.effectDistance = new Vector2(3f, 3f);
+                    edge.useGraphicAlpha = false;
+
                     // 기존 아이콘 자식 제거 후 새로 생성
                     var existingIcon = slots[i].transform.Find("UnitIcon");
                     if (existingIcon != null) Destroy(existingIcon.gameObject);
@@ -258,6 +265,14 @@ namespace Chess.Presentation
                 _                    => frameCommon,
             };
         }
+
+        static Color GetRarityEdgeColor(UnitRarity rarity) => rarity switch
+        {
+            UnitRarity.Rare      => new Color32(0x5a, 0xad, 0xff, 0xff),
+            UnitRarity.Epic      => new Color32(0xb5, 0x7b, 0xff, 0xff),
+            UnitRarity.Legendary => new Color32(0xff, 0xc6, 0x42, 0xff),
+            _                    => new Color32(0xaa, 0xaa, 0xaa, 0xff),
+        };
 
         void UpdateRank()
         {
@@ -319,17 +334,54 @@ namespace Chess.Presentation
             dailyBonusButton.colors = cb;
         }
 
-        void UpdateDailyMission()
-        {
-            if (DailySystem.Instance == null) return;
-            int wins   = DailySystem.Instance.GetMissionWins();
-            int target = Mathf.Max(1, DailySystem.Instance.GetMissionTarget());
-            int capped = Mathf.Min(wins, target);
+        // ─── 출석 카드 (높이 200 → 140, 문구는 실제 보상) ───────────
+        const float BonusCardHeight = 140f;
 
-            if (missionProgressFill != null)
-                missionProgressFill.fillAmount = (float)capped / target;
-            if (missionProgressText != null)
-                missionProgressText.text = $"( {capped} / {target} )";
+        void SetupBonusCard()
+        {
+            if (dailyBonusButton == null) return;
+            var card = dailyBonusButton.transform.parent as RectTransform;
+            if (card == null) return;
+            card.sizeDelta = new Vector2(card.sizeDelta.x, BonusCardHeight);
+
+            void Y(string child, float y)
+            {
+                var t = card.Find(child) as RectTransform;
+                if (t != null) t.anchoredPosition = new Vector2(t.anchoredPosition.x, y);
+            }
+            Y("BonusIcon", -50f);
+            Y("BonusTitle", -26f);
+            Y("BonusDesc", -74f);
+            Y("ClaimButton", -40f);
+
+            var title = card.Find("BonusTitle")?.GetComponent<TextMeshProUGUI>();
+            if (title != null) title.text = "출석 보상";
+            UpdateBonusDesc();
+        }
+
+        void UpdateBonusDesc()
+        {
+            var card = dailyBonusButton != null ? dailyBonusButton.transform.parent : null;
+            var desc = card != null ? card.Find("BonusDesc")?.GetComponent<TextMeshProUGUI>() : null;
+            if (desc != null) desc.text = DailySystem.RewardText(EconomyConfig.AttendanceGems, EconomyConfig.AttendanceCurrency);
+        }
+
+        // ─── 임무판 (일일·주간·업적·우편) ────────────────────────────
+        void SetupMissionBoard()
+        {
+            var card = missionProgressFill != null ? missionProgressFill.transform.parent : null;
+            if (card == null || card.GetComponent<MainMissionBoard>() != null) return;
+
+            var title = card.Find("MissionTitle")?.GetComponent<TextMeshProUGUI>();
+            var icon  = card.Find("MissionIcon") as RectTransform;
+            TMP_FontAsset font = title != null ? title.font : missionProgressText != null ? missionProgressText.font : null;
+
+            card.gameObject.AddComponent<MainMissionBoard>().Init(
+                font, missionProgressFill.sprite, title, icon,
+                card.Find("MissionDesc")?.gameObject,
+                card.Find("MissionProgress")?.gameObject,
+                missionProgressFill.gameObject,
+                missionProgressText != null ? missionProgressText.gameObject : null);
         }
 
         async void OnDailyBonusClicked()
@@ -339,6 +391,7 @@ namespace Chess.Presentation
             await DailySystem.Instance.ClaimDailyBonusAsync();
             if (this == null) return;
             UpdateDailyBonus();
+            UpdateBonusDesc();
         }
 
         void OnFirebaseLogin(string uid)
@@ -369,7 +422,7 @@ namespace Chess.Presentation
             UpdateRank();
             UpdateCurrency();
             UpdateDailyBonus();
-            UpdateDailyMission();
+            UpdateBonusDesc();   // 경제 설정이 늦게 와도 반영
             UpdatePlayerCard();
             UpdateWinRate();
         }

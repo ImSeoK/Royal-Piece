@@ -37,6 +37,9 @@ namespace Chess.Core
         /// <summary>daily 블록이 오늘(05:00 KST 기준) 것인지. 아니면 표시상 0으로 취급.</summary>
         public bool IsDailyCurrent => daily.key == EconomyConfig.TodayKey();
 
+        /// <summary>weekly 블록이 이번 주(월요일 05:00 KST 기준) 것인지</summary>
+        public bool IsWeeklyCurrent => weekly.key == EconomyConfig.WeekKey();
+
         public int Stat(string key) => stats.TryGetValue(key, out var v) ? v : 0;
     }
 
@@ -558,6 +561,47 @@ namespace Chess.Core
                 Debug.LogWarning($"[Firestore] config/app 읽기 실패 — 업데이트 검사 생략: {e.Message}");
             }
             return 0;
+        }
+
+        /// <summary>우편함 한 통 (표시용)</summary>
+        public class MailItem
+        {
+            public string id, title, body;
+            public int gems, currency;
+            public DateTime createdAt, expiresAt;
+        }
+
+        /// <summary>안 받은·기한 안 지난 우편 목록 (최근 순). 실패하면 null.</summary>
+        public async Task<List<MailItem>> GetUnclaimedMailAsync()
+        {
+            string uid = UID;
+            if (string.IsNullOrEmpty(uid) || !IsServerAvailable) return null;
+            try
+            {
+                var snap = await _db.Collection("users").Document(uid).Collection("mail")
+                                    .WhereEqualTo("claimed", false).Limit(100).GetSnapshotAsync();
+                var now  = DateTime.UtcNow;
+                var list = new List<MailItem>();
+                foreach (var d in snap.Documents)
+                {
+                    var m = new MailItem { id = d.Id };
+                    d.TryGetValue("title", out m.title);
+                    d.TryGetValue("body",  out m.body);
+                    if (d.TryGetValue("gems",     out long g)) m.gems     = (int)g;
+                    if (d.TryGetValue("currency", out long c)) m.currency = (int)c;
+                    if (d.TryGetValue("createdAt", out Timestamp ct)) m.createdAt = ct.ToDateTime();
+                    if (d.TryGetValue("expiresAt", out Timestamp et)) m.expiresAt = et.ToDateTime();
+                    if (m.expiresAt != default && m.expiresAt < now) continue;   // 기한 지남 — 서버도 지급 안 함
+                    list.Add(m);
+                }
+                list.Sort((a, b) => b.createdAt.CompareTo(a.createdAt));
+                return list;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[Firestore] 우편 목록 읽기 실패: {e.Message}");
+                return null;
+            }
         }
 
         async Task UpdateClientFieldsAsync(Dictionary<string, object> fields)
