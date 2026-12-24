@@ -18,20 +18,30 @@ namespace Chess.Presentation
         const float Pad = 30f, HeaderH = 90f, RowH = 100f, RowGap = 6f;
         const float TabW = 130f, TabH = 56f, TabGap = 8f;
 
-        static readonly Color TabOn      = new Color(0.71f, 0.48f, 1f, 0.95f);
-        static readonly Color TabOff     = new Color(1f, 1f, 1f, 0.06f);
-        static readonly Color TabTextOn  = new Color(0.08f, 0.05f, 0.14f, 1f);
-        static readonly Color TabTextOff = new Color(0.75f, 0.75f, 0.8f, 1f);
-        static readonly Color RowBg      = new Color(1f, 1f, 1f, 0.045f);
-        static readonly Color BarBg      = new Color(0.245f, 0.245f, 0.245f, 1f);
-        static readonly Color BarFill    = new Color(0.71f, 0.48f, 1f, 1f);
-        static readonly Color BarDone    = new Color(1f, 0.776f, 0.259f, 1f);   // #ffc642
-        static readonly Color ClaimBtn   = new Color(1f, 0.776f, 0.259f, 1f);
-        static readonly Color ClaimText  = new Color(0.1f, 0.08f, 0.02f, 1f);
-        static readonly Color RewardCol  = new Color(0.85f, 0.8f, 1f, 1f);
-        static readonly Color DoneCol    = new Color(0.55f, 0.55f, 0.6f, 1f);
-        static readonly Color BadgeCol   = new Color(0.9f, 0.22f, 0.22f, 1f);
-        static readonly Color SubCol     = new Color(0.7f, 0.7f, 0.75f, 1f);
+        // ── 생김새 = UITheme (Resources/UI/UITheme) — 여기엔 숫자·색을 직접 쓰지 않음 ──
+        static UITheme T => UITheme.Current;
+        static Color TabOn      => T.tabOn;
+        static Color TabOff     => T.tabOff;
+        static Color TabTextOn  => T.tabTextOn;
+        static Color TabTextOff => T.tabTextOff;
+        static Color RowBg      => T.rowBg;
+        static Color BarBg      => T.barBg;
+        static Color BarFill    => T.barFill;
+        static Color BarDone    => T.barDone;
+        static Color ClaimBtn   => T.accent;
+        static Color ClaimText  => T.accentText;
+        static Color RewardCol  => T.reward;
+        static Color DoneCol    => T.textDone;
+        static Color BadgeCol   => T.badge;
+        static Color SubCol     => T.textSub;
+        static Color MainCol    => T.textMain;
+
+        // 테마 스프라이트가 비어 있으면 카드 배경 이미지로 대체 (예전 모습)
+        Sprite TabSprite    => T.chipSprite   != null ? T.chipSprite   : _cardSprite;
+        Sprite BadgeSprite  => T.badgeSprite  != null ? T.badgeSprite  : _cardSprite;
+        Sprite RowSprite    => T.rowSprite    != null ? T.rowSprite    : _cardSprite;
+        Sprite ButtonSprite => T.buttonSprite != null ? T.buttonSprite : _cardSprite;
+        Sprite BarSprite    => T.barSprite    != null ? T.barSprite    : _barSprite;
 
         enum Tab { Daily, Weekly, Achievement, Mail }
         static readonly string[] TabNames = { "일일", "주간", "업적", "우편" };
@@ -56,7 +66,7 @@ namespace Chess.Presentation
         /// <summary>카드에 붙이고 채움. title/icon은 씬의 기존 것, hide는 더 이상 안 쓰는 옛 요소.</summary>
         public void Init(TMP_FontAsset font, Sprite barSprite, TextMeshProUGUI title, RectTransform icon, params GameObject[] hide)
         {
-            _font = font;
+            _font = T.font != null ? T.font : font;
             _barSprite = barSprite;
             var cardImg = GetComponent<Image>();
             _cardSprite = cardImg != null ? cardImg.sprite : null;
@@ -84,12 +94,12 @@ namespace Chess.Presentation
                 int idx = i;
                 var tab = NewRect($"Tab_{TabNames[i]}", transform);
                 Place(tab, x + i * (TabW + TabGap), -(HeaderH - TabH) * 0.5f, TabW, TabH);
-                _tabBg[i] = AddImage(tab.gameObject, TabOff, _cardSprite);
+                _tabBg[i] = AddImage(tab.gameObject, TabOff, TabSprite);
                 _tabBg[i].raycastTarget = true;
                 var btn = tab.gameObject.AddComponent<Button>();
                 btn.targetGraphic = _tabBg[i];
                 btn.onClick.AddListener(() => SelectTab((Tab)idx));
-                _tabText[i] = AddText(tab, TabNames[i], 28f, TabTextOff, TextAlignmentOptions.Center);
+                _tabText[i] = AddText(tab, TabNames[i], T.sizeTab, TabTextOff, TextAlignmentOptions.Center);
                 Stretch(_tabText[i].rectTransform);
 
                 var badge = NewRect("Badge", tab);
@@ -97,9 +107,9 @@ namespace Chess.Presentation
                 badge.pivot = new Vector2(0.5f, 0.5f);
                 badge.anchoredPosition = new Vector2(-8f, -6f);
                 badge.sizeDelta = new Vector2(32f, 32f);
-                var bimg = AddImage(badge.gameObject, BadgeCol, _cardSprite);
-                bimg.pixelsPerUnitMultiplier = 3f;
-                _tabBadgeText[i] = AddText(badge, "", 20f, Color.white, TextAlignmentOptions.Center);
+                var bimg = AddImage(badge.gameObject, BadgeCol, BadgeSprite);
+                if (T.badgeSprite == null) bimg.pixelsPerUnitMultiplier = 3f;   // 카드 이미지로 대체할 때만 모서리 둥글게
+                _tabBadgeText[i] = AddText(badge, "", T.sizeSmall - 2f, Color.white, TextAlignmentOptions.Center);
                 Stretch(_tabBadgeText[i].rectTransform);
                 _tabBadge[i] = badge.gameObject;
                 badge.gameObject.SetActive(false);
@@ -222,21 +232,21 @@ namespace Chess.Presentation
             bool claimed = DailySystem.IsClaimed(p, m);
             bool can = DailySystem.CanClaim(p, m);
 
-            var name = AddText(row, DailySystem.DisplayName(p, m), 30f, claimed ? DoneCol : Color.white, TextAlignmentOptions.MidlineLeft);
+            var name = AddText(row, DailySystem.DisplayName(p, m), T.sizeBody, claimed ? DoneCol : MainCol, TextAlignmentOptions.MidlineLeft);
             Place(name.rectTransform, 24f, -12f, w - 300f, 44f);
 
             float barW = w - 420f;
             var bar = NewRect("Bar", row);
             Place(bar, 24f, -66f, barW, 14f);
-            AddImage(bar.gameObject, BarBg, _barSprite);
+            AddImage(bar.gameObject, BarBg, BarSprite);
             var fill = NewRect("Fill", bar);
             Stretch(fill);
-            var fimg = AddImage(fill.gameObject, prog >= m.target ? BarDone : BarFill, _barSprite);
+            var fimg = AddImage(fill.gameObject, prog >= m.target ? BarDone : BarFill, BarSprite);
             fimg.type = Image.Type.Filled;
             fimg.fillMethod = Image.FillMethod.Horizontal;
             fimg.fillAmount = m.target > 0 ? (float)prog / m.target : 0f;
 
-            var cnt = AddText(row, $"{prog:N0} / {m.target:N0}", 24f, SubCol, TextAlignmentOptions.MidlineLeft);
+            var cnt = AddText(row, $"{prog:N0} / {m.target:N0}", T.sizeSub, SubCol, TextAlignmentOptions.MidlineLeft);
             Place(cnt.rectTransform, 24f + barW + 14f, -54f, 140f, 36f);
 
             string reward = DailySystem.RewardText(m.gems, m.currency);
@@ -247,7 +257,7 @@ namespace Chess.Presentation
             }
             else
             {
-                var r = AddText(row, claimed ? "완료" : reward, 26f, claimed ? DoneCol : RewardCol, TextAlignmentOptions.MidlineRight);
+                var r = AddText(row, claimed ? "완료" : reward, T.sizeButton, claimed ? DoneCol : RewardCol, TextAlignmentOptions.MidlineRight);
                 Place(r.rectTransform, w - 24f - 220f, -(RowH - 50f) * 0.5f, 220f, 50f);
             }
         }
@@ -282,7 +292,7 @@ namespace Chess.Presentation
                 var all = NewRow(70f);
                 int g = 0, c = 0;
                 foreach (var m in _mail) { g += m.gems; c += m.currency; }
-                var t = AddText(all, $"우편 {_mail.Count}통  {DailySystem.RewardText(g, c)}", 26f, SubCol, TextAlignmentOptions.MidlineLeft);
+                var t = AddText(all, $"우편 {_mail.Count}통  {DailySystem.RewardText(g, c)}", T.sizeButton, SubCol, TextAlignmentOptions.MidlineLeft);
                 Place(t.rectTransform, 24f, -10f, w - 300f, 50f);
                 AddClaimButton(all, w, "모두 받기", _busy.Contains("mail/*"), () => ClaimMail(null), 70f);
             }
@@ -292,7 +302,7 @@ namespace Chess.Presentation
         void AddMailRow(FirebaseManager.MailItem m, float w)
         {
             var row = NewRow();
-            var title = AddText(row, string.IsNullOrEmpty(m.title) ? "우편" : m.title, 30f, Color.white, TextAlignmentOptions.MidlineLeft);
+            var title = AddText(row, string.IsNullOrEmpty(m.title) ? "우편" : m.title, T.sizeBody, MainCol, TextAlignmentOptions.MidlineLeft);
             Place(title.rectTransform, 24f, -10f, w - 300f, 44f);
 
             string sub = m.body ?? "";
@@ -301,7 +311,7 @@ namespace Chess.Presentation
                 int days = Mathf.Max(0, Mathf.CeilToInt((float)(m.expiresAt - System.DateTime.UtcNow).TotalDays));
                 sub = (sub.Length > 0 ? sub + "  ·  " : "") + $"{days}일 남음";
             }
-            var s = AddText(row, sub, 22f, SubCol, TextAlignmentOptions.MidlineLeft);
+            var s = AddText(row, sub, T.sizeSmall, SubCol, TextAlignmentOptions.MidlineLeft);
             s.overflowMode = TextOverflowModes.Ellipsis;
             Place(s.rectTransform, 24f, -56f, w - 300f, 32f);
 
@@ -345,14 +355,14 @@ namespace Chess.Presentation
             row.sizeDelta = new Vector2(0f, h);
             var le = row.gameObject.AddComponent<LayoutElement>();
             le.preferredHeight = h; le.minHeight = h;
-            AddImage(row.gameObject, RowBg, _cardSprite);
+            AddImage(row.gameObject, RowBg, RowSprite);
             return row;
         }
 
         void AddMessageRow(string msg)
         {
             var row = NewRow(140f);
-            var t = AddText(row, msg, 26f, SubCol, TextAlignmentOptions.Center);
+            var t = AddText(row, msg, T.sizeButton, SubCol, TextAlignmentOptions.Center);
             t.textWrappingMode = TextWrappingModes.Normal;
             Stretch(t.rectTransform);
         }
@@ -362,63 +372,24 @@ namespace Chess.Presentation
             const float bw = 230f, bh = 60f;
             var b = NewRect("Claim", row);
             Place(b, rowW - 20f - bw, -(rowH - bh) * 0.5f, bw, bh);
-            var img = AddImage(b.gameObject, ClaimBtn, _cardSprite);
+            var img = AddImage(b.gameObject, ClaimBtn, ButtonSprite);
             img.raycastTarget = true;
             var btn = b.gameObject.AddComponent<Button>();
             btn.targetGraphic = img;
             btn.interactable = !busy;
-            var cb = btn.colors; cb.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.8f); btn.colors = cb;
+            UIKit.SetDisabledTint(btn);
             btn.onClick.AddListener(onClick);
-            var t = AddText(b, busy ? "받는 중..." : label, 24f, ClaimText, TextAlignmentOptions.Center);
+            var t = AddText(b, busy ? "받는 중..." : label, T.sizeSub, ClaimText, TextAlignmentOptions.Center);
             t.fontStyle = FontStyles.Bold;
             Stretch(t.rectTransform);
         }
 
-        static RectTransform NewRect(string name, Transform parent)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.layer = parent.gameObject.layer;
-            var rt = (RectTransform)go.transform;
-            rt.SetParent(parent, false);
-            return rt;
-        }
-
-        /// <summary>왼쪽 위 기준 배치 (x 오른쪽+, y 아래로 음수)</summary>
-        static void Place(RectTransform rt, float x, float y, float w, float h)
-        {
-            rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
-            rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(x, y);
-            rt.sizeDelta = new Vector2(w, h);
-        }
-
-        static void Stretch(RectTransform rt)
-        {
-            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
-            rt.offsetMin = rt.offsetMax = Vector2.zero;
-        }
-
-        static Image AddImage(GameObject go, Color c, Sprite sprite)
-        {
-            var img = go.AddComponent<Image>();
-            img.color = c;
-            img.raycastTarget = false;
-            if (sprite != null) { img.sprite = sprite; img.type = Image.Type.Sliced; }
-            return img;
-        }
+        static RectTransform NewRect(string name, Transform parent) => UIKit.Rect(name, parent);
+        static void Place(RectTransform rt, float x, float y, float w, float h) => UIKit.Place(rt, x, y, w, h);
+        static void Stretch(RectTransform rt) => UIKit.Stretch(rt);
+        static Image AddImage(GameObject go, Color c, Sprite sprite) => UIKit.Img(go, c, sprite);
 
         TextMeshProUGUI AddText(Transform parent, string text, float size, Color color, TextAlignmentOptions align)
-        {
-            var rt = NewRect("Text", parent);
-            var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
-            if (_font != null) t.font = _font;
-            t.text = text;
-            t.fontSize = size;
-            t.color = color;
-            t.alignment = align;
-            t.textWrappingMode = TextWrappingModes.NoWrap;
-            t.raycastTarget = false;
-            return t;
-        }
+            => UIKit.Text(parent, text, size, color, align, _font);
     }
 }

@@ -207,6 +207,8 @@ namespace Chess.Presentation
             isMultiSelectMode = true;
             multiSelected.Clear();
             if (sellConfirmBar != null) sellConfirmBar.SetActive(true);
+            if (sellButton != null) sellButton.gameObject.SetActive(false);   // 확인 바와 겹치지 않게
+            SetGridBottomInset(true);
             UpdateSellConfirmBar();
         }
 
@@ -215,6 +217,8 @@ namespace Chess.Presentation
             isMultiSelectMode = false;
             multiSelected.Clear();
             if (sellConfirmBar != null) sellConfirmBar.SetActive(false);
+            if (sellButton != null) sellButton.gameObject.SetActive(true);
+            SetGridBottomInset(false);
             foreach (var kv in instanceToCard) kv.Value.SetHighlight(false);
         }
 
@@ -234,8 +238,34 @@ namespace Chess.Presentation
                 if (def != null) totalGold += GetSellPrice(def.rarity);
             }
             if (sellCountText != null) sellCountText.text = $"{multiSelected.Count}개 선택";
-            if (sellTotalGoldText != null) sellTotalGoldText.text = $"총 {totalGold:N0} 골드";
-            if (sellConfirmButton != null) sellConfirmButton.interactable = multiSelected.Count > 0;
+            if (sellTotalGoldText != null) sellTotalGoldText.text = $"총 {totalGold:N0} 로얄";
+            // 색 = UITheme (강조 / 선택 없으면 disabled)
+            UIKit.StyleButton(sellConfirmButton, primary: true, enabled: multiSelected.Count > 0);
+            UIKit.StyleButton(sellCancelButton, primary: false);
+        }
+
+        // 확인 바(아래 고정)가 카드 마지막 줄을 가리지 않도록 카드 목록 아래를 바 높이만큼 올림
+        RectTransform _gridRect;
+        float _gridBottom;
+        void SetGridBottomInset(bool on)
+        {
+            if (_gridRect == null)
+            {
+                var scroll = cardContent != null ? cardContent.GetComponentInParent<ScrollRect>(true) : null;
+                if (scroll == null) return;
+                _gridRect = (RectTransform)scroll.transform;
+                _gridBottom = _gridRect.offsetMin.y;
+            }
+            // 바가 화면 아래에 붙은 형태일 때만 여백 적용 (바 정리 메뉴 실행 전 = 화면 전체 크기라 목록이 0이 되던 문제)
+            float barH = 0f;
+            if (sellConfirmBar != null)
+            {
+                var barRt = (RectTransform)sellConfirmBar.transform;
+                if (barRt.anchorMax.y <= 0.01f) barH = Mathf.Min(barRt.rect.height, 300f);
+            }
+            var o = _gridRect.offsetMin;
+            o.y = on ? Mathf.Max(_gridBottom, barH) : _gridBottom;
+            _gridRect.offsetMin = o;
         }
 
         bool _selling;

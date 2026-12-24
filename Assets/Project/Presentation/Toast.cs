@@ -15,9 +15,7 @@ namespace Chess.Presentation
         // 기준 해상도·배율은 프로젝트 캔버스와 동일 (1080×1920, Expand)
         static readonly Vector2 RefResolution = new Vector2(1080f, 1920f);
         const float BottomOffset = 260f;    // 하단 내비게이션 바·주요 버튼 위
-        const float FontSize     = 30f;
-        static readonly Color BoxColor  = new Color(0.07f, 0.09f, 0.15f, 0.92f);
-        static readonly Color TextColor = Color.white;
+        // 색·글자 크기·배경 스프라이트 = UITheme (toastBg · textMain · sizeToast · panelSprite)
 
         static Toast _instance;
 
@@ -64,9 +62,7 @@ namespace Chess.Presentation
             boxRt.pivot     = new Vector2(0.5f, 0f);
             boxRt.anchoredPosition = new Vector2(0f, BottomOffset);
 
-            var img = box.GetComponent<Image>();
-            img.color         = BoxColor;
-            img.raycastTarget = false;
+            UIKit.Img(box, UIKit.T.toastBg, UIKit.T.panelSprite);
 
             var layout = box.GetComponent<HorizontalLayoutGroup>();
             layout.padding = new RectOffset(44, 44, 22, 22);
@@ -83,8 +79,8 @@ namespace Chess.Presentation
             var textGo = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
             textGo.transform.SetParent(boxRt, false);
             _text = textGo.GetComponent<TextMeshProUGUI>();
-            _text.fontSize      = FontSize;
-            _text.color         = TextColor;
+            _text.fontSize      = UIKit.T.sizeToast;
+            _text.color         = UIKit.T.textMain;
             _text.alignment     = TextAlignmentOptions.Center;
             _text.raycastTarget = false;
             _text.textWrappingMode = TextWrappingModes.NoWrap;
@@ -104,15 +100,11 @@ namespace Chess.Presentation
                 .SetUpdate(true);   // 일시정지(timeScale 0) 중에도 동작
         }
 
-        /// <summary>현재 씬 UI와 같은 폰트 사용 (Cinzel + 한글 Pretendard 대체 글꼴)</summary>
+        /// <summary>테마 폰트, 없으면 현재 씬 UI와 같은 폰트 (Cinzel + 한글 Pretendard 대체 글꼴)</summary>
         void MatchSceneFont()
         {
-            foreach (var t in FindObjectsByType<TextMeshProUGUI>())
-            {
-                if (t == _text || t.font == null) continue;
-                if (_text.font != t.font) _text.font = t.font;
-                return;
-            }
+            var f = UIKit.SceneFont(_text);
+            if (f != null && _text.font != f) _text.font = f;
         }
     }
 }

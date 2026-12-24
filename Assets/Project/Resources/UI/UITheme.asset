@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10af40e4cd8eebb468e6e3c437f33c77, type: 3}
+  m_Name: UITheme
+  m_EditorClassIdentifier: Assembly-CSharp::Chess.Presentation.UITheme
+  panelSprite: {fileID: -5177388603050735206, guid: 91adcf888d898164ab83053176cfd118, type: 3}
+  rowSprite: {fileID: 0}
+  buttonSprite: {fileID: 1355443942137561817, guid: 50c0b16d745d9324dbb819c9b30a4cd4, type: 3}
+  chipSprite: {fileID: 1355443942137561817, guid: 50c0b16d745d9324dbb819c9b30a4cd4, type: 3}
+  barSprite: {fileID: 7482667652216324306, guid: 982acf40b553c1945b1320371c71905d, type: 3}
+  badgeSprite: {fileID: -2413806693520163455, guid: 3baa012ede8bbb549a63640201aa4ed2, type: 3}
+  font: {fileID: 0}
+  accent: {r: 1, g: 0.776, b: 0.259, a: 1}
+  accentText: {r: 0.1, g: 0.08, b: 0.02, a: 1}
+  secondary: {r: 0.478, g: 0.522, b: 0.659, a: 1}
+  secondaryText: {r: 1, g: 1, b: 1, a: 1}
+  disabled: {r: 0.42, g: 0.44, b: 0.5, a: 1}
+  panelDark: {r: 0.078, g: 0.102, b: 0.18, a: 0.95}
+  toastBg: {r: 0.07, g: 0.09, b: 0.15, a: 0.92}
+  rowBg: {r: 1, g: 1, b: 1, a: 0.045}
+  divider: {r: 1, g: 0.776, b: 0.259, a: 0.6}
+  textMain: {r: 1, g: 1, b: 1, a: 1}
+  textSub: {r: 0.7, g: 0.7, b: 0.75, a: 1}
+  textDone: {r: 0.55, g: 0.55, b: 0.6, a: 1}
+  reward: {r: 0.85, g: 0.8, b: 1, a: 1}
+  tabOn: {r: 0.71, g: 0.48, b: 1, a: 0.95}
+  tabOff: {r: 1, g: 1, b: 1, a: 0.06}
+  tabTextOn: {r: 0.08, g: 0.05, b: 0.14, a: 1}
+  tabTextOff: {r: 0.75, g: 0.75, b: 0.8, a: 1}
+  barBg: {r: 0.245, g: 0.245, b: 0.245, a: 1}
+  barFill: {r: 0.71, g: 0.48, b: 1, a: 1}
+  barDone: {r: 1, g: 0.776, b: 0.259, a: 1}
+  badge: {r: 0.9, g: 0.22, b: 0.22, a: 1}
+  sizeTitle: 34
+  sizeBody: 30
+  sizeTab: 28
+  sizeSub: 24
+  sizeSmall: 22
+  sizeButton: 26
+  sizeToast: 30

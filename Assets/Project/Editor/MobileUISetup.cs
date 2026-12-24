@@ -366,6 +366,134 @@ public static class MobileUISetup
         Debug.Log(log.ToString());
     }
 
+    /// <summary>
+    /// UITheme 에셋 생성 (Assets/Project/Resources/UI/UITheme.asset) — 코드 UI 생김새를 모으는 곳.
+    /// 스프라이트는 프로젝트에 있는 후보로 채움 (없으면 비워 둠 → 각 UI가 예전 이미지로 대체). 이미 있으면 선택만.
+    /// </summary>
+    [MenuItem("Tools/UI/테마 에셋 만들기 (UITheme)")]
+    static void CreateTheme()
+    {
+        const string dir = "Assets/Project/Resources/UI";
+        const string path = dir + "/UITheme.asset";
+        var existing = AssetDatabase.LoadAssetAtPath<Chess.Presentation.UITheme>(path);
+        if (existing != null) { Selection.activeObject = existing; Debug.Log("[UITheme] 이미 있음 — 선택함"); return; }
+
+        if (!AssetDatabase.IsValidFolder("Assets/Project/Resources")) AssetDatabase.CreateFolder("Assets/Project", "Resources");
+        if (!AssetDatabase.IsValidFolder(dir)) AssetDatabase.CreateFolder("Assets/Project/Resources", "UI");
+
+        var t = ScriptableObject.CreateInstance<Chess.Presentation.UITheme>();
+        Sprite S(string file) => AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Project/Sprites/UI/" + file);
+        t.panelSprite  = S("9Sliced.png");      // 테두리(64) 지정된 유일한 패널 → 크기 바꿔도 모서리 유지
+        // 버튼·탭은 색을 입히므로 밝은(흰·회색) 스프라이트여야 함 — FilterChip은 어두운 남색이라 금색이 탁해짐
+        t.buttonSprite = S("MainMenu_CenterPanel_Shot.png");   // 임무 카드와 같은 둥근 사각형 (임무판 [받기]가 쓰던 것)
+        t.chipSprite   = S("MainMenu_CenterPanel_Shot.png");
+        t.barSprite    = S("Square.png");       // 기존 임무 진행 막대
+        t.badgeSprite  = S("Circle.png");
+        t.rowSprite    = null;                  // 비움 = 임무 카드 배경 이미지 그대로
+        AssetDatabase.CreateAsset(t, path);
+        AssetDatabase.SaveAssets();
+        Selection.activeObject = t;
+        Debug.Log($"[UITheme] 생성: {path} — Inspector에서 스프라이트·색 조정");
+    }
+
+    /// <summary>
+    /// Inventory 판매 확인 바(SellConfiirmBar) 정리 — 화면 아래 고정 패널(높이 150, 어두운 배경 + 위쪽 금색 선),
+    /// 왼쪽 'N개 선택'·'총 N 로얄', 오른쪽 [취소]·[판매] 170×72. 색·스프라이트·글자 크기는 UITheme 값.
+    /// 기존 HorizontalLayoutGroup은 제거하고 직접 배치. 여러 번 실행해도 결과 같음.
+    /// </summary>
+    [MenuItem("Tools/UI/인벤토리 판매 확인 바 정리")]
+    static void FixSellBar()
+    {
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        string startScene = EditorSceneManager.GetActiveScene().path;
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/Inventory.unity", OpenSceneMode.Single);
+
+        var bar = FindRect("SellConfiirmBar") ?? FindRect("SellConfirmBar");
+        if (bar == null) { Debug.LogWarning("[MobileUI] Inventory: SellConfiirmBar 못 찾음"); return; }
+
+        foreach (var lg in bar.GetComponents<HorizontalOrVerticalLayoutGroup>()) Undo.DestroyObjectImmediate(lg);
+        foreach (var f in bar.GetComponents<ContentSizeFitter>()) Undo.DestroyObjectImmediate(f);
+
+        // 바 본체: 아래 고정
+        Undo.RecordObject(bar, "Sell Bar");
+        bar.anchorMin = new Vector2(0f, 0f); bar.anchorMax = new Vector2(1f, 0f);
+        bar.pivot = new Vector2(0.5f, 0f);
+        bar.anchoredPosition = Vector2.zero; bar.sizeDelta = new Vector2(0f, 150f);
+        bar.SetAsLastSibling();
+        var theme = Chess.Presentation.UITheme.Current;
+        var bg = bar.GetComponent<Image>();
+        if (bg == null) bg = Undo.AddComponent<Image>(bar.gameObject);
+        Undo.RecordObject(bg, "Sell Bar BG");
+        bg.sprite = theme.panelSprite; bg.type = theme.panelSprite != null ? Image.Type.Sliced : Image.Type.Simple;
+        bg.color = theme.panelDark; bg.raycastTarget = true;
+
+        // 위쪽 금색 선
+        var line = bar.Find("TopLine") as RectTransform;
+        if (line == null)
+        {
+            var go = new GameObject("TopLine", typeof(RectTransform), typeof(Image));
+            Undo.RegisterCreatedObjectUndo(go, "Sell Bar Line");
+            line = (RectTransform)go.transform; line.SetParent(bar, false);
+        }
+        line.anchorMin = new Vector2(0f, 1f); line.anchorMax = new Vector2(1f, 1f);
+        line.pivot = new Vector2(0.5f, 1f); line.anchoredPosition = Vector2.zero; line.sizeDelta = new Vector2(0f, 3f);
+        var lineImg = line.GetComponent<Image>();
+        lineImg.color = theme.divider; lineImg.raycastTarget = false;
+        line.SetAsFirstSibling();
+
+        PlaceText(bar, "SellCountText", 22f, theme.sizeTitle, theme.textMain);
+        PlaceText(bar, "SellTotalGoldText", -26f, theme.sizeBody, theme.accent);
+
+        PlaceButton(bar, "SellCancelButton", -230f, theme.secondary, theme.secondaryText, theme.chipSprite, theme.sizeButton);
+        PlaceButton(bar, "SellConfirmButton", -40f, theme.accent, theme.accentText, theme.buttonSprite, theme.sizeButton);
+
+        EditorUtility.SetDirty(bar.gameObject);
+        EditorSceneManager.SaveScene(scene);
+        if (!string.IsNullOrEmpty(startScene) && startScene != scene.path) EditorSceneManager.OpenScene(startScene);
+        Debug.Log("[MobileUI] Inventory: 판매 확인 바 정리 완료 (아래 고정 150, 취소·판매 170×72)");
+    }
+
+    static void PlaceText(RectTransform bar, string name, float y, float size, Color color)
+    {
+        var rt = bar.Find(name) as RectTransform;
+        if (rt == null) { Debug.LogWarning($"[MobileUI] {name} 못 찾음"); return; }
+        Undo.RecordObject(rt, "Sell Bar Text");
+        rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
+        rt.pivot = new Vector2(0f, 0.5f);
+        rt.anchoredPosition = new Vector2(40f, y); rt.sizeDelta = new Vector2(480f, 48f);
+        var t = rt.GetComponent<TMPro.TextMeshProUGUI>();
+        if (t == null) return;
+        Undo.RecordObject(t, "Sell Bar Text");
+        t.fontSize = size; t.color = color; t.enableAutoSizing = false;
+        t.alignment = TMPro.TextAlignmentOptions.MidlineLeft;
+        t.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+        t.raycastTarget = false;
+    }
+
+    static void PlaceButton(RectTransform bar, string name, float x, Color fill, Color textColor, Sprite sprite, float fontSize)
+    {
+        var rt = bar.Find(name) as RectTransform;
+        if (rt == null) { Debug.LogWarning($"[MobileUI] {name} 못 찾음"); return; }
+        Undo.RecordObject(rt, "Sell Bar Button");
+        rt.anchorMin = rt.anchorMax = new Vector2(1f, 0.5f);
+        rt.pivot = new Vector2(1f, 0.5f);
+        rt.anchoredPosition = new Vector2(x, 0f); rt.sizeDelta = new Vector2(170f, 72f);
+        var img = rt.GetComponent<Image>();
+        if (img != null)
+        {
+            Undo.RecordObject(img, "Sell Bar Button");
+            if (sprite != null) { img.sprite = sprite; img.type = Image.Type.Sliced; }
+            img.color = fill;
+        }
+        var t = rt.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
+        if (t != null)
+        {
+            Undo.RecordObject(t, "Sell Bar Button");
+            t.fontSize = fontSize; t.color = textColor; t.enableAutoSizing = false;
+            t.alignment = TMPro.TextAlignmentOptions.Center; t.raycastTarget = false;
+        }
+    }
+
     static RectTransform FindRect(string name)
     {
         foreach (var rt in Object.FindObjectsByType<RectTransform>(FindObjectsInactive.Include))
