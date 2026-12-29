@@ -23,6 +23,7 @@ const player  = require("./src/player");
 
 // 재화 행동
 exports.gachaPull    = economy.gachaPull;
+exports.gachaInfo    = economy.gachaInfo;
 exports.enhanceUnit  = economy.enhanceUnit;
 exports.exchangeUnit = economy.exchangeUnit;
 exports.sellUnits    = economy.sellUnits;

@@ -16,6 +16,11 @@ namespace Chess.Presentation
         public RectTransform pityBarFill;
         public Button backButton;
 
+        [Header("확률 정보 버튼 (코드 생성 — 천장 표시 오른쪽 아래)")]
+        [Tooltip("천장 패널 오른쪽 아래 모서리 기준 이동 (x 오른쪽+, y 위+)")]
+        public Vector2 oddsButtonOffset = new Vector2(0f, -12f);
+        public Vector2 oddsButtonSize   = new Vector2(200f, 64f);
+
         [Header("대기 화면 (WaitingPanel)")]
         public GameObject waitingPanel;
         public Button singlePullButton;
@@ -85,6 +90,34 @@ namespace Chess.Presentation
             if (skipButton        != null) skipButton.onClick.AddListener(OnSkipClicked);
             if (pullAgainButton   != null) pullAgainButton.onClick.AddListener(OnPullAgainClicked);
             if (closeResultButton != null) closeResultButton.onClick.AddListener(OnCloseResultClicked);
+            CreateOddsButton();
+        }
+
+        /// <summary>[확률 정보] 칩 — 씬 수정 없이 코드로 생성. 천장 패널(pityText의 부모) 오른쪽 아래에 붙임.</summary>
+        void CreateOddsButton()
+        {
+            var badge = pityText != null ? pityText.transform.parent as RectTransform : null;
+            var hud   = badge != null ? badge.parent as RectTransform : null;
+            if (hud == null) { Debug.LogWarning("[GachaManager] 천장 표시를 못 찾아 확률 정보 버튼을 만들지 않음"); return; }
+
+            var font = pityText.font;
+            var btn = UIKit.SecondaryButton(hud, "확률 정보", OnOddsClicked, font);
+            btn.name = "OddsInfoButton";
+            var rt = (RectTransform)btn.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(badge.anchorMax.x, 0f);
+            rt.pivot = new Vector2(1f, 1f);
+            rt.anchoredPosition = oddsButtonOffset;
+            rt.sizeDelta = oddsButtonSize;
+            var label = btn.GetComponentInChildren<TextMeshProUGUI>();
+            if (label != null) label.fontSize = UIKit.T.sizeSmall;
+        }
+
+        void OnOddsClicked()
+        {
+            if (_isPulling) return;
+            var canvas = pityText != null ? pityText.canvas : null;
+            if (canvas == null) return;
+            GachaInfoPopup.Open(canvas.rootCanvas.transform, pityText.font);
         }
 
         // ─────────────────────────────────────────────

@@ -75,6 +75,23 @@ const seen = d => ({ units: d._seen, king: d.king, pawn: d.pawn, kingEnhance: d.
     await call(A, "devGrant", { gems: -2100 + 50 });
     await expectFail(call(A, "gachaPull", { count: 1 }), "FAILED_PRECONDITION", "젬 부족 시 거부");
 
+    console.log("[확률 정보]");
+    const info = await call(A, "gachaInfo");
+    const bn = info.banners && info.banners[0];
+    ok(bn && bn.bannerId === "standard" && bn.poolVersion && bn.updatedAt, `배너 standard · ${bn && bn.poolVersion} · ${bn && bn.updatedAt}`);
+    const pool = require("../data/units.json").filter(x => !x.isKing && !x.isPawn);
+    ok(bn.units.length === pool.length, `대상 기물 ${bn.units.length}종 = 뽑기 풀 ${pool.length}종`);
+    const sumAll = bn.units.reduce((s, x) => s + x.percent, 0);
+    ok(Math.abs(sumAll - 100) < 1e-6, `전체 합 100% (${sumAll.toFixed(6)})`);
+    const byR = r => bn.units.filter(x => x.rarity === r).reduce((s, x) => s + x.percent, 0);
+    ok(["Common", "Rare", "Epic", "Legendary"].every(r => Math.abs(byR(r) - bn.rates[r]) < 1e-6), "등급별 합 = 등급 확률");
+    const t = bn.tenthSlotRates;
+    ok(t && t.Legendary + t.Epic + t.Rare === 100 && !("Common" in t), `10번째 칸 전설${t.Legendary}/에픽${t.Epic}/레어${t.Rare}`);
+    const q = bn.units.filter(x => x.isQueen);
+    ok(q.length > 0 && q.every(x => bn.units.some(y => y.rarity === x.rarity && !y.isQueen && y.percent > x.percent)), `퀸 ${q.length}종 확률이 같은 등급 일반 기물보다 낮음`);
+    await expectFail(fetch(`${BASE}/gachaInfo`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: {} }) })
+        .then(r => r.json()).then(j => { if (j.error) { const e = new Error(j.error.message); e.status = j.error.status; throw e; } }), "UNAUTHENTICATED", "로그인 없이 호출 거부");
+
     console.log("[천장]");
     await call(A, "devGrant", { gems: 100 * 100 });
     let legendAt = null;

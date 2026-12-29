@@ -20,6 +20,9 @@ const DEFAULTS = {
         pityCap: 100,               // N번째 뽑기에 Legendary 보장
         tenPullGuaranteeRare: true, // 10연차 10번째 Rare 이상
         weightOverrides: {},        // { "유닛이름": 가중치 } — units.json 값 덮어쓰기
+        // 확률 정보 팝업 표시용 — 기물 추가·확률/가중치 변경 시 직접 올릴 것 (CLAUDE.md '기물 추가 절차')
+        poolVersion: "v1",
+        oddsUpdatedAt: "2026-12-29",
     },
 
     enhance: {

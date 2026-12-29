@@ -2,6 +2,7 @@
 const { onCall } = require("firebase-functions/v2/https");
 const { withUser, summary } = require("./userTx");
 const C = require("./common");
+const { getConfig } = require("./config");
 
 // ─── 뽑기 ──────────────────────────────────────────────────────
 function rollRarity(rates, guaranteeRare) {
@@ -18,10 +19,19 @@ function rollRarity(rates, guaranteeRare) {
     return "Common";
 }
 
+// 뽑기(pickUnit)와 확률 정보(gachaInfo)가 함께 쓰는 풀·가중치 — 둘이 어긋나지 않도록 여기 한 곳에서만 계산
+function rarityPool(rarity) {
+    const pool = C.GACHA_POOL.filter(u => u.rarity === rarity);
+    return pool.length > 0 ? pool : C.GACHA_POOL.filter(u => u.rarity === "Common");
+}
+
+function unitWeight(u, gacha) {
+    return Math.max(0, (gacha.weightOverrides || {})[u.unitName] ?? u.gachaWeight);
+}
+
 function pickUnit(rarity, gacha) {
-    let pool = C.GACHA_POOL.filter(u => u.rarity === rarity);
-    if (pool.length === 0) pool = C.GACHA_POOL.filter(u => u.rarity === "Common");
-    const w = u => Math.max(0, gacha.weightOverrides[u.unitName] ?? u.gachaWeight);
+    const pool = rarityPool(rarity);
+    const w = u => unitWeight(u, gacha);
     const total = pool.reduce((s, u) => s + w(u), 0);
     let r = C.rand01() * total;
     for (const u of pool) { r -= w(u); if (r < 0) return u; }
@@ -55,6 +65,46 @@ const gachaPull = onCall(async req => {
         }
         return { results, ...summary(user) };
     });
+});
+
+// ─── 확률 정보 (확률형 아이템 표시) ─────────────────────────────
+/** 배너 하나의 등급·기물별 확률. percent는 반올림 전 값 — 표시 자릿수는 클라가 정함 */
+function computeOdds(g) {
+    const units = [];
+    for (const rarity of ["Legendary", "Epic", "Rare", "Common"]) {
+        const rate = g.rates[rarity] || 0;
+        if (rate <= 0) continue;
+        const pool = rarityPool(rarity);   // pickUnit과 같은 풀 (등급이 비면 Common으로 대체되는 규칙 포함)
+        const total = pool.reduce((s, u) => s + unitWeight(u, g), 0);
+        if (total <= 0) continue;
+        for (const u of pool) {
+            const p = rate * unitWeight(u, g) / total;
+            const same = units.find(x => x.unitName === u.unitName);
+            if (same) { same.percent += p; continue; }
+            units.push({ unitName: u.unitName, rarity: u.rarity, percent: p, isQueen: !!u.isQueen });
+        }
+    }
+    // 10번째 칸: rollRarity의 guaranteeRare 규칙과 같게 (Common 몫이 Epic으로)
+    const tenthSlotRates = g.tenPullGuaranteeRare
+        ? { Legendary: g.rates.Legendary, Epic: g.rates.Epic + g.rates.Common, Rare: g.rates.Rare }
+        : null;
+    return {
+        bannerId: "standard",
+        name: "일반 소환",
+        poolVersion: g.poolVersion,
+        updatedAt: g.oddsUpdatedAt,
+        rates: g.rates,
+        pityCap: g.pityCap,
+        tenPullGuaranteeRare: !!g.tenPullGuaranteeRare,
+        tenthSlotRates,
+        units,
+    };
+}
+
+const gachaInfo = onCall(async req => {
+    C.requireAuth(req);
+    const cfg = await getConfig();
+    return { banners: [computeOdds(cfg.gacha)] };
 });
 
 // ─── 보유 유닛 헬퍼 ────────────────────────────────────────────
@@ -150,4 +200,4 @@ const sellUnits = onCall(async req => {
     });
 });
 
-module.exports = { gachaPull, enhanceUnit, exchangeUnit, sellUnits, enhanceCost };
+module.exports = { gachaPull, gachaInfo, enhanceUnit, exchangeUnit, sellUnits, enhanceCost, computeOdds };

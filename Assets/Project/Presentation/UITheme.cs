@@ -56,6 +56,20 @@ namespace Chess.Presentation
         public Color barDone = new Color(1f, 0.776f, 0.259f, 1f);
         public Color badge   = new Color(0.9f, 0.22f, 0.22f, 1f);
 
+        [Header("희귀도 (CLAUDE.md 등급 색상)")]
+        public Color rarityCommon    = new Color(0.667f, 0.667f, 0.667f, 1f);  // #aaaaaa
+        public Color rarityRare      = new Color(0.353f, 0.678f, 1f, 1f);      // #5aadff
+        public Color rarityEpic      = new Color(0.710f, 0.482f, 1f, 1f);      // #b57bff
+        public Color rarityLegendary = new Color(1f, 0.776f, 0.259f, 1f);      // #ffc642
+
+        [Header("기물 카드 (확률표·사전 공용 UnitTile)")]
+        public Color tileBg        = new Color(0.10f, 0.125f, 0.21f, 1f);
+        public Color tileImageBg   = new Color(0.137f, 0.169f, 0.259f, 1f);   // #232b42
+        public Color tileSilhouette = new Color(0.227f, 0.267f, 0.384f, 1f);  // 그림 없을 때 #3a4462
+        [Tooltip("미보유(사전) 그림 색 — 곱해지는 색")] public Color tileDimTint = new Color(0.3f, 0.3f, 0.34f, 1f);
+        [Range(0f, 1f)] public float tileDimAlpha = 0.55f;                     // 미보유 카드 전체 투명도
+        public float tileBorder = 4f;
+
         [Header("글자 크기")]
         public float sizeTitle  = 34f;
         public float sizeBody   = 30f;

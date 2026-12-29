@@ -83,6 +83,24 @@ namespace Chess.Presentation
             return null;
         }
 
+        // ── 희귀도 ────────────────────────────────────────────
+
+        public static Color RarityColor(Chess.Core.UnitRarity r) => r switch
+        {
+            Chess.Core.UnitRarity.Rare      => T.rarityRare,
+            Chess.Core.UnitRarity.Epic      => T.rarityEpic,
+            Chess.Core.UnitRarity.Legendary => T.rarityLegendary,
+            _                               => T.rarityCommon,
+        };
+
+        public static string RarityName(Chess.Core.UnitRarity r) => r switch
+        {
+            Chess.Core.UnitRarity.Rare      => "레어",
+            Chess.Core.UnitRarity.Epic      => "에픽",
+            Chess.Core.UnitRarity.Legendary => "전설",
+            _                               => "일반",
+        };
+
         // ── 버튼 ──────────────────────────────────────────────
 
         /// <summary>강조 버튼 (금색) — 받기·판매·확인</summary>
