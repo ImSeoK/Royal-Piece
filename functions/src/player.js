@@ -43,6 +43,8 @@ const initPlayer = onCall(async req => {
         const cur = snap.data();
         const fill = {};
         for (const [k, v] of Object.entries(base)) if (cur[k] === undefined) fill[k] = v;
+        // 이름 바뀐 기물(JS→J 등)을 로그인 때 새 이름으로 고쳐 저장
+        if (C.renameLegacyUnits(cur.ownedUnits)) fill.ownedUnits = cur.ownedUnits;
         if (Object.keys(fill).length > 0) tx.set(ref, fill, { merge: true });
         return { created: false, migrated: Object.keys(fill), ...summary({ ...cur, ...fill }) };
     });

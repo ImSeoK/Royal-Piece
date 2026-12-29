@@ -26,6 +26,7 @@ async function withUser(uid, fn) {
         const sink = { set: (r, data, opt) => writes.push([r, data, opt]) };
         applySeason(sink, uid, user, cfg);
         C.rollPeriods(user, cfg);
+        C.renameLegacyUnits(user.ownedUnits);   // 이름 바뀐 기물 → 새 이름 (ownedUnits는 서버 필드라 아래에서 같이 저장)
         const result = await fn(user, { tx, cfg, uid, sink });
         for (const [r, data, opt] of writes) opt ? tx.set(r, data, opt) : tx.set(r, data);
         tx.set(ref, pickServerFields(user), { merge: true });

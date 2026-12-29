@@ -31,8 +31,11 @@ namespace Chess.Core
         {
             MigrateLegacy();
             if (!PlayerPrefs.HasKey(Key)) return null;
-            try { return JsonUtility.FromJson<SavedDeckData>(PlayerPrefs.GetString(Key)); }
+            SavedDeckData data;
+            try { data = JsonUtility.FromJson<SavedDeckData>(PlayerPrefs.GetString(Key)); }
             catch { return null; }
+            if (UnitNames.Fix(data)) Save(data);   // 이름 바뀐 기물(JS→J 등) 저장된 덱도 새 이름으로
+            return data;
         }
 
         public static void Save(SavedDeckData data)

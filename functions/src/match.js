@@ -219,7 +219,7 @@ function verifyDeck(user, deck, cfg) {
         if (!inst) bad("보유하지 않은 유닛이 있습니다.");
         const def = C.getUnit(inst.unitName);
         if (!def || def.isKing || def.isPawn) bad(`덱에 넣을 수 없는 유닛입니다 (${inst.unitName}).`);
-        return { unitName: inst.unitName, enhanceLevel: inst.enhanceLevel | 0 };
+        return { unitName: def.unitName, enhanceLevel: inst.enhanceLevel | 0 };   // def = 새 이름 (옛 이름 저장분도 같은 서명)
     });
 
     const king = C.getUnit(deck.king), pawn = C.getUnit(deck.pawn);
@@ -234,7 +234,7 @@ function verifyDeck(user, deck, cfg) {
 /** 상대가 대전에서 실제로 쓴 덱(Photon으로 받은 것) → 서명. opponentDeck: { units:[{unitName,enhanceLevel}], king, pawn, kingEnhance, pawnEnhance } */
 function seenDeckSig(d) {
     if (!d || typeof d !== "object" || !Array.isArray(d.units)) return null;
-    const units = d.units.slice(0, 20).map(u => ({ unitName: String(u && u.unitName), enhanceLevel: u && u.enhanceLevel }));
+    const units = d.units.slice(0, 20).map(u => ({ unitName: C.canonicalName(String(u && u.unitName)), enhanceLevel: u && u.enhanceLevel }));
     return deckSig(units, String(d.king), d.kingEnhance, String(d.pawn), d.pawnEnhance);
 }
 

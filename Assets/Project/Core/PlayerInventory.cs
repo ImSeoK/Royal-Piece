@@ -94,6 +94,7 @@ namespace Chess.Core
             var next = new List<OwnedUnitInstance>(data.ownedUnits.Count);
             foreach (var entry in data.ownedUnits)
             {
+                entry.unitName = UnitNames.Canonical(entry.unitName);   // 옛 이름(JS 등) → 새 이름 (서버는 다음 호출 때 고쳐 저장)
                 if (!string.IsNullOrEmpty(entry.instanceId)
                     && byId.TryGetValue(entry.instanceId, out var existing)
                     && existing.unitName == entry.unitName)
@@ -257,7 +258,7 @@ namespace Chess.Core
         }
 
         public UnitDefinition GetDefinition(string unitName)
-            => allUnitsDatabase.Find(u => u.unitName == unitName);
+            => allUnitsDatabase.Find(u => u.unitName == UnitNames.Canonical(unitName));
 
         /// <summary>로컬 캐시만 삭제 (서버 데이터는 그대로 — 다음 로드 때 서버 값으로 복구)</summary>
         public void ResetInventory()

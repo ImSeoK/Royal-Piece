@@ -333,8 +333,8 @@
     "gachaWeight": 1
   },
   {
-    "unitName": "JS",
-    "asset": "Assets/Project/Data/Knight/JS.asset",
+    "unitName": "J",
+    "asset": "Assets/Project/Data/Knight/J.asset",
     "rarity": "Epic",
     "isKing": false,
     "isPawn": false,

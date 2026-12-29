@@ -10,7 +10,22 @@ const RARITIES = ["Common", "Rare", "Epic", "Legendary"];
 const UNIT_BY_NAME = Object.fromEntries(UNITS.map(u => [u.unitName, u]));
 const GACHA_POOL   = UNITS.filter(u => !u.isKing && !u.isPawn);
 
-function getUnit(name) { return UNIT_BY_NAME[name] || null; }
+// 기물 이름 변경 기록 (옛 이름 → 새 이름). 저장된 보유 목록·옛 클라 요청을 새 이름으로 읽음
+// 클라 Assets/Project/Core/UnitNames.cs 와 같은 내용으로 유지할 것
+const UNIT_RENAMES = { "JS": "J" };   // 2026-12-30
+
+function canonicalName(name) { return UNIT_RENAMES[name] || name; }
+
+function getUnit(name) { return UNIT_BY_NAME[canonicalName(name)] || null; }
+
+/** 보유 목록의 옛 이름을 새 이름으로 고침 (제자리). 바뀐 게 있으면 true */
+function renameLegacyUnits(list) {
+    let changed = false;
+    if (Array.isArray(list))
+        for (const u of list)
+            if (u && UNIT_RENAMES[u.unitName]) { u.unitName = UNIT_RENAMES[u.unitName]; changed = true; }
+    return changed;
+}
 
 function newInstance(unitName) {
     return { instanceId: crypto.randomUUID(), unitName, enhanceLevel: 0 };
@@ -103,7 +118,7 @@ function requireAuth(req) {
 function fail(code, msg) { throw new HttpsError(code, msg); }
 
 module.exports = {
-    IS_EMULATOR, RARITIES, UNITS, GACHA_POOL, getUnit, newInstance, rand01,
+    IS_EMULATOR, RARITIES, UNITS, GACHA_POOL, getUnit, canonicalName, renameLegacyUnits, newInstance, rand01,
     dayKey, weekKey, divisionIndex, divisionName, letterOf, seasonDrop, streakBonus,
     defaultServerFields, rollPeriods, requireAuth, fail,
 };
