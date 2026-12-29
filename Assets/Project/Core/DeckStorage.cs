@@ -44,12 +44,13 @@ namespace Chess.Core
             PlayerPrefs.Save();
         }
 
-        /// <summary>예전 단일 키 덱을 현재 계정 키로 한 번 옮김 (보유 검증은 불러올 때 따로 함)</summary>
+        /// <summary>
+        /// 예전 단일 키 덱(계정 구분 전)은 누구 덱인지 알 수 없음 → 옮기지 않고 삭제.
+        /// (옮기면 다른 계정 덱이 새 계정에 들어가 보유 검증으로 기물이 빠진 미완성 덱이 됨 — 2026-12-30 버그)
+        /// </summary>
         static void MigrateLegacy()
         {
-            string key = Key;
-            if (key == LegacyKey || PlayerPrefs.HasKey(key) || !PlayerPrefs.HasKey(LegacyKey)) return;
-            PlayerPrefs.SetString(key, PlayerPrefs.GetString(LegacyKey));
+            if (Key == LegacyKey || !PlayerPrefs.HasKey(LegacyKey)) return;
             PlayerPrefs.DeleteKey(LegacyKey);
             PlayerPrefs.Save();
         }

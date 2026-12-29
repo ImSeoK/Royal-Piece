@@ -209,6 +209,7 @@ const seen = d => ({ units: d._seen, king: d.king, pawn: d.pawn, kingEnhance: d.
     await expectFail(call(A, "registerMatch", { matchId: dk(), opponentUid: B, ranked: true, deck: { ...good, units: [...good.units.slice(1), vInst] } }), "PERMISSION_DENIED", "남의 유닛 거부");
     await expectFail(call(A, "registerMatch", { matchId: dk(), opponentUid: B, ranked: true, deck: { ...good, units: [good.units[0], good.units[0]] } }), "PERMISSION_DENIED", "같은 유닛 두 번 거부");
     await expectFail(call(A, "registerMatch", { matchId: dk(), opponentUid: B, ranked: true, deck: await deckOf(A, 8) }), "PERMISSION_DENIED", "8개 덱 거부");
+    await expectFail(call(A, "registerMatch", { matchId: dk(), opponentUid: B, ranked: true, deck: await deckOf(A, 6) }), "PERMISSION_DENIED", "미완성(6개) 덱 거부");
     await expectFail(call(A, "registerMatch", { matchId: dk(), opponentUid: B, ranked: true, deck: { ...good, kingEnhance: 5 } }), "PERMISSION_DENIED", "킹 강화 레벨 조작 거부");
     await expectFail(call(A, "registerMatch", { matchId: dk(), opponentUid: B, ranked: true, deck: { ...good, pawn: "King" } }), "PERMISSION_DENIED", "폰 자리에 킹 거부");
     ok((await call(A, "registerMatch", { matchId: dk(), opponentUid: B, ranked: true, deck: good })).status === "pending", "보유 유닛 덱은 등록 통과");

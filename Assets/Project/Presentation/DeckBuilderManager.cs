@@ -537,6 +537,14 @@ namespace Chess.Presentation
                 }
             }
 
+            // 인게임·메인메뉴와 같은 기준 — 미완성 덱으로는 대전에 들어가지 않음
+            if (!playerDeck.IsValid(out string deckError))
+            {
+                Debug.LogWarning($"[DeckBuilder] 덱 검증 실패: {deckError}");
+                Toast.Show("덱이 완성되지 않았습니다. 기물 7개를 모두 채워 주세요.");
+                return;
+            }
+
             if (DeckTransfer.Instance != null)
                 DeckTransfer.Instance.Player0Deck = playerDeck;
 

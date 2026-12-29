@@ -439,16 +439,12 @@ namespace Chess.Presentation
                 return;
             }
 
-            if (!DeckStorage.HasDeck())
+            // 완성된 덱(킹·폰·기물 7개)이 아니면 모드 선택(AI·일반·랭크) 자체를 열지 않음 — 인게임·매칭 진입 전에 차단
+            string deckError = null;
+            if (!DeckStorage.HasDeck() || !LoadAndTransferDeck(out deckError))
             {
-                Debug.LogWarning("[MainMenu] 저장된 덱이 없습니다! 덱 빌더로 이동합니다.");
-                SceneManager.LoadScene("DeckBuilder");
-                return;
-            }
-
-            if (!LoadAndTransferDeck())
-            {
-                Debug.LogWarning("[MainMenu] 덱 로드 실패! 덱 빌더로 이동합니다.");
+                Debug.LogWarning($"[MainMenu] 덱 미완성 → 덱 빌더로 이동 ({deckError ?? "저장된 덱 없음"})");
+                Toast.Show("덱이 완성되지 않았습니다. 덱을 구성해 주세요.");
                 SceneManager.LoadScene("DeckBuilder");
                 return;
             }
@@ -460,8 +456,9 @@ namespace Chess.Presentation
                 OnModeSelected(Chess.Core.GameMode.AI);
         }
 
-        bool LoadAndTransferDeck()
+        bool LoadAndTransferDeck(out string error)
         {
+            error = null;
             try
             {
                 var owned = PlayerInventory.Instance.ownedUnitInstances;
@@ -476,6 +473,7 @@ namespace Chess.Presentation
 
                 if (data == null || data.customUnitNames == null || data.customUnitNames.Count == 0)
                 {
+                    error = "덱 데이터가 비어 있습니다.";
                     Debug.LogWarning("[MainMenu] 덱 데이터가 비어있습니다!");
                     return false;
                 }
@@ -529,6 +527,13 @@ namespace Chess.Presentation
                     }
                 }
 
+                // 인게임(GameManager)과 같은 기준으로 검사 — 통과 못 하면 대전에 들어가지 않음
+                if (!playerDeck.IsValid(out error))
+                {
+                    Debug.LogWarning($"[MainMenu] 덱 검증 실패: {error}");
+                    return false;
+                }
+
                 if (DeckTransfer.Instance != null)
                 {
                     DeckTransfer.Instance.Player0Deck = playerDeck;
@@ -537,12 +542,14 @@ namespace Chess.Presentation
                 }
                 else
                 {
+                    error = "DeckTransfer 없음";
                     Debug.LogError("[MainMenu] DeckTransfer가 없습니다!");
                     return false;
                 }
             }
             catch (System.Exception e)
             {
+                error = e.Message;
                 Debug.LogError($"[MainMenu] 덱 로드 중 에러: {e.Message}");
                 return false;
             }

@@ -209,7 +209,8 @@ function verifyDeck(user, deck, cfg) {
     const bad = msg => C.fail("permission-denied", `덱 검증 실패: ${msg}`);
     if (!deck || typeof deck !== "object" || !Array.isArray(deck.units)) bad("덱 정보가 없습니다.");
     const ids = deck.units;
-    if (ids.length < 1 || ids.length > cfg.match.deckMaxUnits) bad(`유닛 수가 올바르지 않습니다 (${ids.length}).`);
+    // 완성된 덱만 (클라 PlayerDeck.IsValid 와 같은 기준: 자유 슬롯을 전부 채워야 함)
+    if (ids.length !== cfg.match.deckMaxUnits) bad(`유닛 수가 올바르지 않습니다 (${ids.length}/${cfg.match.deckMaxUnits}).`);
     if (new Set(ids).size !== ids.length) bad("같은 유닛을 두 번 넣었습니다.");
 
     const owned = user.ownedUnits || [];
