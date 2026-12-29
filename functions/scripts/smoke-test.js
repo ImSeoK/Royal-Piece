@@ -159,6 +159,7 @@ const seen = d => ({ units: d._seen, king: d.king, pawn: d.pawn, kingEnhance: d.
     ok(b3.rankPoints === 0, `B 0점 바닥 유지 (${b3.rankPoints})`);
     ok(a3.currency === startA.currency + 240 && b3.currency === startB.currency + 90, "골드 승 80×3 / 패 30×3");
     ok(a3.daily.games === 3 && a3.daily.wins === 3 && a3.daily.completed && a3.weekly.completeDays === 1, "일일 미션 진행 + 일일 완료일");
+    ok(a3.stats.rankedGames === 3 && a3.stats.rankedGamesWon === 3 && b3.stats.rankedGames === 3 && b3.stats.rankedGamesWon === 0, `랭크 승률 집계 A 3/3 · B 0/3 (${a3.stats.rankedGamesWon}/${a3.stats.rankedGames} · ${b3.stats.rankedGamesWon}/${b3.stats.rankedGames})`);
 
     console.log("[대전 검증 — 조작 차단]");
     const V = "smoke-v-" + Date.now();

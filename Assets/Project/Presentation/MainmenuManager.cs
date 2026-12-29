@@ -150,13 +150,13 @@ namespace Chess.Presentation
         static int StatTotal()
         {
             var d = Chess.Core.FirebaseManager.Instance?.CachedData;
-            return d == null ? 0 : d.Stat("games") + d.Stat("aiGames");
+            return d == null ? 0 : d.Stat("rankedGames");      // 전투 수·승률 = 랭크전만 (AI는 앱 보고라 제외, 일반전 승률표는 추후)
         }
 
         static int StatWins()
         {
             var d = Chess.Core.FirebaseManager.Instance?.CachedData;
-            return d == null ? 0 : d.Stat("wins") + d.Stat("aiWins");
+            return d == null ? 0 : Mathf.Min(d.Stat("rankedGamesWon"), StatTotal());
         }
 
         void UpdatePlayerCard()

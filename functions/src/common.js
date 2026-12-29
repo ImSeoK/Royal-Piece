@@ -86,7 +86,8 @@ function defaultServerFields(cfg) {
         rankBestDivision: 0,
         rankSeason: weekKey(cfg.daily.resetHourKST),
         pity: 0,
-        stats: { games: 0, wins: 0, onlineWins: 0, rankedWins: 0, aiGames: 0, aiWins: 0, disputes: 0 },
+        stats: { games: 0, wins: 0, onlineWins: 0, rankedWins: 0, aiGames: 0, aiWins: 0, disputes: 0,
+                 rankedGames: 0, rankedGamesWon: 0 },   // 랭크 승률용 한 쌍 (2026-12-30부터 함께 집계 — rankedWins는 판 수 없이 쌓여 승률 계산에 못 씀)
         daily:  { key: "", games: 0, wins: 0, claimed: [], attended: false, completed: false, aiReports: 0, rewardedGames: 0 },
         weekly: { key: "", games: 0, wins: 0, completeDays: 0, rankedGames: 0, claimed: [] },
         attendance: { totalDays: 0, lastKey: "" },

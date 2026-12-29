@@ -36,6 +36,10 @@ function validId(s) { return typeof s === "string" && s.length > 0 && s.length <
 /** 미션/업적 공통 진행 — 판 수·승리 누적 */
 function recordGame(user, cfg, { won, online, ranked }) {
     user.stats.games += 1;
+    if (ranked) {   // 메인 화면 승률 = 랭크전만
+        user.stats.rankedGames += 1;
+        if (won) user.stats.rankedGamesWon += 1;
+    }
     if (won) {
         user.stats.wins += 1;
         if (online) user.stats.onlineWins += 1;
