@@ -172,6 +172,27 @@ const purchaseGrant = onCall(async req => {
     return withUser(uid, user => ({ productId, granted: grant(user, product), ...summary(user) }));
 });
 
+// ─── 계정 삭제 ─────────────────────────────────────────────────
+/**
+ * 본인 계정 삭제 (구글 플레이 정책: 앱 안에서 삭제 가능해야 함). data: { confirm: true } 필수 (실수 호출 방지)
+ * 지움: users/{uid} + 하위(mail) → 로그인 계정(Auth). 서버 권한이라 '최근 로그인 필요' 제한 없음.
+ * 남김: matches(상대방 전적 근거)·seasons(집계) — 이름·이메일 없이 uid만 있음.
+ */
+const deleteAccount = onCall(async req => {
+    const uid = C.requireAuth(req);
+    if (!req.data || req.data.confirm !== true) C.fail("invalid-argument", "삭제 확인이 필요합니다.");
+
+    await admin.firestore().recursiveDelete(userRef(uid));
+
+    // 에뮬레이터에 Auth 에뮬레이터가 없으면 Admin SDK가 실서버 Auth로 나가므로 건너뜀
+    if (!C.IS_EMULATOR || process.env.FIREBASE_AUTH_EMULATOR_HOST) {
+        try { await admin.auth().deleteUser(uid); }
+        catch (e) { if (e.code !== "auth/user-not-found") throw e; }
+    }
+    console.log(`[deleteAccount] ${uid} 삭제`);
+    return { deleted: true };
+});
+
 // ─── 개발용 ────────────────────────────────────────────────────
 /** 에뮬레이터이거나 config/admins.uids 배열에 등록된 계정만 사용 가능 */
 async function requireDev(uid) {
@@ -221,5 +242,5 @@ const devGrant = onCall(async req => {
 
 module.exports = {
     initPlayer, getEconomyConfig, claimAttendance, claimMission, claimAchievement,
-    reportAiGame, claimMail, purchaseGrant, devGrant,
+    reportAiGame, claimMail, purchaseGrant, devGrant, deleteAccount,
 };

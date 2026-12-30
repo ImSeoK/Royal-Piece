@@ -43,6 +43,8 @@ namespace Chess.Presentation
         public Color textSub  = new Color(0.7f, 0.7f, 0.75f, 1f);
         public Color textDone = new Color(0.55f, 0.55f, 0.6f, 1f);
         public Color reward   = new Color(0.85f, 0.8f, 1f, 1f);
+        [Tooltip("되돌릴 수 없는 행동 (계정 삭제)")]
+        public Color danger   = new Color(0.753f, 0.376f, 0.376f, 1f);   // #C06060
 
         [Header("탭")]
         public Color tabOn      = new Color(0.71f, 0.48f, 1f, 0.95f);

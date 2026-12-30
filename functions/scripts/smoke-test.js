@@ -286,6 +286,19 @@ const seen = d => ({ units: d._seen, king: d.king, pawn: d.pawn, kingEnhance: d.
     ok(afterSeason.mailPending === 1, "시즌 보상 우편도 mailPending 반영");
     ok(afterSeason.rankSeason > beforeSeason.rankSeason, "시즌 키 갱신");
 
+    console.log("[계정 삭제]");
+    const D = "smoke-del-" + Date.now();
+    await call(D, "initPlayer");
+    await db.collection(`users/${D}/mail`).add({ title: "t", gems: 1, claimed: false });
+    await expectFail(call(D, "deleteAccount"), "INVALID_ARGUMENT", "확인 값 없이 삭제 거부");
+    ok(!!(await user(D)), "거부 후 문서 그대로");
+    const del = await call(D, "deleteAccount", { confirm: true });
+    ok(del.deleted && !(await db.doc(`users/${D}`).get()).exists, "삭제 → 유저 문서 없음");
+    ok((await db.collection(`users/${D}/mail`).get()).empty, "우편(하위 문서)도 삭제");
+    ok(!!(await user(A)), "다른 유저 문서는 그대로");
+    const again = await call(D, "initPlayer");
+    ok(again.created && again.gems === 3000, "같은 uid로 다시 들어오면 새 계정으로 시작");
+
     console.log("[보안 규칙 — 클라이언트 직접 쓰기]");
     const rest = async (uid, method, path, body) => (await fetch(`${FS}/${path}`, {
         method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token(uid)}` },

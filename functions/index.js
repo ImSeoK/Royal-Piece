@@ -38,6 +38,7 @@ exports.reportAiGame     = player.reportAiGame;
 exports.claimMail        = player.claimMail;
 exports.purchaseGrant    = player.purchaseGrant;
 exports.devGrant         = player.devGrant;
+exports.deleteAccount    = player.deleteAccount;
 
 // 온라인 대전
 const match = require("./src/match");

@@ -37,6 +37,8 @@ namespace Chess.Presentation
 
         [Header("하단")]
         public Button logoutButton;
+        [Tooltip("계정 삭제 (Tools/UI/설정 패널 계정 삭제 버튼 만들기 로 생성·연결)")]
+        public Button deleteAccountButton;
         public TextMeshProUGUI versionText;
 
         bool _initializing;
@@ -48,6 +50,7 @@ namespace Chess.Presentation
             if (backgroundOverlay != null) backgroundOverlay.onClick.AddListener(Close);
             if (closeButton       != null) closeButton.onClick.AddListener(Close);
             if (logoutButton      != null) logoutButton.onClick.AddListener(OnLogoutClicked);
+            if (deleteAccountButton != null) deleteAccountButton.onClick.AddListener(OnDeleteAccountClicked);
             if (linkButton        != null) linkButton.onClick.AddListener(OnLinkButtonClicked);
             if (linkGoogleButton  != null) linkGoogleButton.onClick.AddListener(OnLinkGoogleClicked);
             if (linkAppleButton != null) linkAppleButton.onClick.AddListener(OnLinkAppleClicked);
@@ -195,6 +198,16 @@ namespace Chess.Presentation
         {
             Chess.Core.FirebaseManager.Instance?.SignOut();
             SceneManager.LoadScene("Login");
+        }
+
+        // ─── 계정 삭제 ─────────────────────────────────────────────
+
+        void OnDeleteAccountClicked()
+        {
+            var canvas = GetComponentInParent<Canvas>();
+            var root = canvas != null ? canvas.rootCanvas.transform : transform;
+            var label = logoutButton != null ? logoutButton.GetComponentInChildren<TextMeshProUGUI>(true) : null;
+            AccountDeletePopup.Open(root, label != null ? label.font : null);
         }
 
         /// <summary>안드로이드 빌드 번호 — 같은 버전 이름으로 여러 번 빌드해도 구분되도록 표시. 에디터·실패 시 null.</summary>

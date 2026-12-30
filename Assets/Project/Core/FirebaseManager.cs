@@ -669,6 +669,33 @@ namespace Chess.Core
             return string.IsNullOrEmpty(uid) ? baseKey : $"{baseKey}_{uid}";
         }
 
+        /// <summary>
+        /// 계정 삭제 (서버 deleteAccount: 유저 문서·우편·로그인 계정). 성공하면 이 계정의 기기 저장값을 지우고 로그아웃.
+        /// 사운드 등 기기 설정은 남김. 호출한 쪽에서 성공 시 Login 씬으로 이동.
+        /// </summary>
+        public async Task<ServerApi.Result> DeleteAccountAsync()
+        {
+            string uid = UID;
+            // 서버가 문서를 지우는 순간 리스너가 '빈 데이터'를 받아 화면·캐시가 0으로 바뀌지 않게 먼저 멈춤
+            _userListener?.Stop();
+            _userListener = null;
+
+            var result = await ServerApi.Call("deleteAccount", new Dictionary<string, object> { { "confirm", true } });
+            if (!result.ok)
+            {
+                if (!string.IsNullOrEmpty(uid)) StartUserListener(uid);   // 실패 → 원래대로
+                return result;
+            }
+
+            // 계정별 기기 저장값: "{키}_{uid}" (AccountKey·DeckStorage 규칙)
+            if (!string.IsNullOrEmpty(uid))
+                foreach (var key in new[] { "PlayerInventory", "PlayerDeck", "rank_points", "player_name" })
+                    PlayerPrefs.DeleteKey($"{key}_{uid}");
+            Debug.Log($"[Firebase] 계정 삭제 완료: {uid}");
+            SignOut();
+            return result;
+        }
+
         /// <summary>현재 세션 로그아웃. 로컬 캐시도 초기화.</summary>
         public void SignOut()
         {
