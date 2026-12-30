@@ -49,6 +49,33 @@ Login → MainMenu → DeckBuilder → SampleScene(인게임)
 
 ---
 
+## 기물 추가 / 이름 변경 절차 (2026-12-30)
+> `unitName`은 서버 보유 목록·저장된 덱·대전 통신의 **키**다. 아래 단계를 하나라도 빠뜨리면 뽑기 표시, 덱, 매칭이 어긋난다.
+
+### 기물 추가
+1. **에셋**: `UnitDefinition`(.asset)과 스킬 에셋(`_A`·`_P`), 아이콘, 스킬 VFX 프리팹을 만든다. 같은 이동 타입의 `Assets/Project/Data/<타입>/` 폴더를 따른다
+   - `rarity`·`gachaWeight`(기본 1, 낮을수록 잘 안 나옴)·`isQueen` 확인
+2. **등록**: Login 씬 `PlayerInventory.allUnitsDatabase`에 추가한다. 게임과 서버 내보내기가 모두 이 목록을 기준으로 한다
+3. **서버 목록**: `cd functions && node scripts/export-units.js` → `data/units.json` 갱신을 git diff로 확인
+4. **확률 표시**: `functions/src/config.js` gacha `poolVersion`(v1→v2) + `oddsUpdatedAt`(시행일)을 올린다
+   - 운영 중 가중치만 바꿀 땐 Firestore `config/economy`의 `gacha.weightOverrides`를 쓴다 (배포 불필요). 이때도 poolVersion·날짜는 올린다
+5. **밸런스표** `RoyalPiece_Balance.xlsx`에 행을 추가한다 (2·3·5 시트)
+6. **점검**: 에뮬레이터 → `node scripts/smoke-test.js` → 가챠 씬 [확률 정보]에 새 기물과 %가 보이는지 Play로 확인
+7. **배포·버전** (유저 승인):
+   - 앱 빌드 번호(Bundle Version Code) +1
+   - `MATCH_RULE_VERSION`(`PhotonManager.cs`) 올리기 — 새 기물이 대전에 나오면 옛 앱이 모르는 기물이라 디싱크
+   - functions 배포 → 새 빌드 배포 뒤 Firestore `config/app.minVersionCode`를 새 빌드 번호로 (옛 앱이 새 기물을 뽑으면 표시가 안 됨)
+   - ⚠️ 순서: **앱 배포 → 서버 배포 → minVersionCode**. 서버를 먼저 올리면 옛 앱 사용자가 새 기물을 뽑는다
+
+### 기물 이름 변경 (예: 2026-12-30 JS→J)
+1. **별칭 등록 (양쪽 같은 내용)**: 클라 `Assets/Project/Core/UnitNames.cs` Renames + 서버 `functions/src/common.js` UNIT_RENAMES에 `{ "옛", "새" }`를 추가한다. **별칭은 지우지 않는다** (오래 접속 안 한 유저 데이터가 남아 있음)
+2. **에셋 이름**: `Assets/Project/Editor/UnitRenameMenu.cs`의 OldName·NewName·Files를 고쳐 메뉴 `Tools/Data/기물 이름 변경`을 실행한다. RenameAsset이라 GUID가 유지돼 씬 연결은 안 끊긴다
+3. `node scripts/export-units.js` → units.json 확인 / 밸런스표 이름 변경 (백업 먼저)
+4. smoke-test → Play로 옛 이름 덱·보유 기물이 새 이름으로 보이는지 확인
+5. **배포·버전**: `MATCH_RULE_VERSION` 올리기(덱 이름을 통신하므로) → 앱 빌드 → functions 배포. 확률 기준이 바뀌었다면 poolVersion·oddsUpdatedAt도 올린다
+
+---
+
 ## Firestore 데이터 구조
 ```
 users/{uid}/
